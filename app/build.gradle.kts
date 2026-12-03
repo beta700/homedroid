@@ -35,6 +35,10 @@ val releaseKey: Map<String, String>? = run {
     }
 }
 
+// Signing fingerprint baked into BuildConfig so the app can detect a mismatched key.
+// Resolved here because escaped quotes are not valid inside a Kotlin string template.
+val signingFingerprint: String = System.getenv("SIGNING_FINGERPRINT").orEmpty()
+
 // versionProps at top level (outside android {}) - single source of truth for version
 val versionProps = Properties().apply {
     val versionFile = rootProject.file("version.properties")
@@ -84,7 +88,7 @@ android {
             buildConfigField(
                 "String",
                 "EXPECTED_SIGNING_SHA256",
-                "\"${System.getenv(\"SIGNING_FINGERPRINT\") ?: \"\"}\""
+                "\"$signingFingerprint\""
             )
         }
     }
