@@ -39,4 +39,9 @@ jobs:
           echo "$OUT" | grep -qiE "does not verify|no signature|not signed|missing meta-inf" || { echo "FAIL: unexpected"; exit 1; }
           echo "OK: unsigned"
       - run: |
-          grep -qE "\"versionCode"\s*:\s*$VERSION_CODE" app/build/outputs/apk/release/output-metadata.json
+          PATTERN='"versionCode"[[:space:]]*:[[:space:]]*'"$VERSION_CODE"
+          if ! grep -qE "$PATTERN" app/build/outputs/apk/release/output-metadata.json; then
+            echo "FAIL: versionCode does not match $VERSION_CODE"
+            exit 1
+          fi
+          echo "OK: versionCode=$VERSION_CODE"
