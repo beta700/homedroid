@@ -18,7 +18,9 @@ dependencies {
 val releaseKey: Map<String, String>? = run {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) {
-        val p = Properties().apply { file.inputStream().use { it.load(this@apply) } }
+        val p = Properties().apply {
+            file.inputStream().use { this@apply.load(it) }
+        }
         p.stringPropertyNames().associateWith { p.getProperty(it) }
     } else {
         System.getenv("HOMEDROID_KEYSTORE")?.let { path ->
