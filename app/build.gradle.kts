@@ -1,4 +1,5 @@
 ﻿import java.util.Properties
+import org.gradle.api.GradleException
 
 plugins {
     id("com.android.application")
@@ -36,7 +37,11 @@ val releaseKey: Map<String, String>? = run {
 
 // versionProps at top level (outside android {}) - single source of truth for version
 val versionProps = Properties().apply {
-    load(rootProject.file("version.properties").inputStream())
+    val versionFile = rootProject.file("version.properties")
+    if (!versionFile.exists()) {
+        throw GradleException("version.properties not found at ${versionFile.absolutePath}")
+    }
+    load(versionFile.inputStream())
 }
 
 android {
