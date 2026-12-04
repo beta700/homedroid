@@ -184,21 +184,24 @@ jobs:
           echo "::notice title=sync::branch ${SYNC_BRANCH} is ${ahead} commit(s) ahead of ${TARGET_BRANCH}"
 
       - name: Open pull request
+        id: pr
         if: (steps.merge.outputs.result == 'conflict') || ((steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.state.outputs.ahead != '0')
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
           set -uo pipefail
+          existing=$(gh pr list --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" --state open --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          if [ -n "$existing" ]; then
+            # A pending pull request may hold manual conflict resolutions: never overwrite it.
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=sync-pr::#${existing} is already open; leaving it untouched"
+            exit 0
+          fi
           if ! git push --force origin "HEAD:refs/heads/${SYNC_BRANCH}" 2>"$RUNNER_TEMP/push.err"; then
             echo "::error title=sync-push::$(tr '\n' ' ' < "$RUNNER_TEMP/push.err" | cut -c1-800)"
             exit 1
           fi
           gh label create upstream-sync --color ededed --description "Automatic upstream sync" >/dev/null 2>&1 || true
-          existing=$(gh pr list --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" --state open --json number --jq '.[0].number // empty' 2>/dev/null || true)
-          if [ -n "$existing" ]; then
-            echo "::notice title=sync-pr::updated existing pull request #${existing}"
-            exit 0
-          fi
           if [ "${{ steps.merge.outputs.result }}" = "conflict" ]; then
             {
               echo "The upstream sync hit conflicts: the files below changed on both sides."
@@ -217,20 +220,25 @@ jobs:
             } > "$RUNNER_TEMP/pr.md"
             title="Upstream sync: ${{ steps.bump.outputs.name || 'no version change' }}"
           fi
-          if ! gh pr create --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" \
-            --title "$title" --body-file "$RUNNER_TEMP/pr.md" 2>"$RUNNER_TEMP/pr.err"; then
-            num=$(gh pr list --head "${SYNC_BRANCH}" --state all --json number --jq '.[0].number // empty' 2>/dev/null || true)
-            if [ -n "$num" ] && gh pr reopen "$num" >/dev/null 2>&1; then
-              echo "::notice title=sync-pr::reopened pull request #${num}"
-              exit 0
+          created=false
+          for i in 1 2 3 4 5 6; do
+            if gh pr create --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" \
+              --title "$title" --body-file "$RUNNER_TEMP/pr.md" 2>"$RUNNER_TEMP/pr.err"; then
+              created=true
+              break
             fi
+            # GitHub can lag a moment behind a fresh branch push.
+            echo "pull request not ready yet (attempt ${i}), retrying"
+            sleep 6
+          done
+          if [ "$created" != "true" ]; then
             echo "::error title=sync-pr::$(tr '\n' ' ' < "$RUNNER_TEMP/pr.err" | cut -c1-800)"
             exit 1
           fi
           echo "::notice title=sync-pr::opened"
 
       - name: Merge clean sync
-        if: (steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.state.outputs.ahead != '0'
+        if: (steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.state.outputs.ahead != '0' && steps.pr.outputs.reused != 'true'
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
@@ -256,7 +264,7 @@ jobs:
           echo "::notice title=sync-merge::merged pull request #${pr}"
 
       - name: Tag and start release
-        if: steps.bump.outputs.tag != '' && (steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date')
+        if: steps.bump.outputs.tag != '' && (steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.pr.outputs.reused != 'true'
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
