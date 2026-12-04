@@ -271,6 +271,8 @@ r.method == "GET" && seg == listOf("backup") -> backup()
             r.method == "POST" && seg == listOf("update", "install") ->
                 Updater.installVersion(ctx, r.query["version"] ?: r.json().optString("version").ifBlank { null })
                     ?.let { Response.error(409, it) } ?: Response.ok()
+            r.method == "POST" && seg == listOf("update", "apply") ->
+                Updater.applyDownloaded(ctx)?.let { Response.error(409, it) } ?: Response.ok()
             r.method == "POST" && seg == listOf("update", "upload") ->
                 Updater.installUpload(ctx, r)?.let { Response.error(409, it) }
                     ?: Updater.error?.let { Response.error(400, it) } ?: Response.ok()

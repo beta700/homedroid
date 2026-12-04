@@ -337,6 +337,7 @@
     <string name="update_available_title">Homedroid %1$s está disponível</string>
     <string name="update_available_text">Toque em Baixar para obter %1$s (%2$s). Configurações, apps e dados são mantidos.</string>
     <string name="update_download_action">Baixar</string>
+    <string name="update_install_action">Instalar</string>
     <string name="update_downloading_title">Baixando a atualização do Homedroid</string>
     <string name="update_progress">%1$s de %2$s</string>
     <string name="update_ready_title">Atualização do Homedroid pronta</string>

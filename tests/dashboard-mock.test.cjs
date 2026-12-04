@@ -174,6 +174,18 @@ test('app updater lists every release and installs a chosen older one', async t 
   assert.equal((await f.request('update')).data.available, true);
   assert.equal((await f.request('update/install?version=1.2.3', 'POST')).status, 404);
 });
+test('a download-only update waits until it is installed', async t => {
+  const f = await fixture(t);
+  assert.equal((await f.request('update/apply', 'POST')).status, 409);
+  assert.equal((await f.request('update/install?download=1', 'POST')).status, 200);
+  await sleep(50);
+  assert.equal((await f.request('update')).data.ready, true);
+  assert.equal((await f.request('update/apply', 'POST')).status, 200);
+  await sleep(50);
+  const done = (await f.request('update')).data;
+  assert.equal(done.ready, false);
+  assert.equal(done.version, '0.9.5');
+});
 test('update preferences round-trip with recommended defaults', async t => {
   const f = await fixture(t);
   const d = (await f.request('update/prefs')).data;

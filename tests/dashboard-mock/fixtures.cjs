@@ -473,7 +473,7 @@ function cameraState(p) {
 function updateJson(p) {
   const u = p.update;
   return {version: p.version, versionCode: 94, latest: u.latest, releases: u.releases || [], available: !!u.latest && u.latest.version !== p.version && newer(u.latest.version, p.version),
-    checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: true, silent: false};
+    checkError: null, checkedAt: u.checkedAt, state: u.state, ready: u.state === 'ready', error: u.error, done: u.done, total: u.total, allowed: true, silent: false};
 }
 const newer = (a, b) => { const x = a.split('-')[0].split('.').map(Number), y = b.split('-')[0].split('.').map(Number); const n = Math.max(x.length, y.length); for (let i = 0; i < n; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 const UPDATE_PREFS_DEFAULTS = {channel: 'stable', checkEveryHours: 6, notify: true, autoDownload: false, autoInstall: false, wifiOnly: true, keepApk: true, sound: true};

@@ -62,6 +62,7 @@ object Updater {
             .put("checkError", checkError ?: JSONObject.NULL)
             .put("checkedAt", checkedAt / 1000)
             .put("state", state)
+            .put("ready", state == "ready")
             .put("error", error ?: JSONObject.NULL)
             .put("done", done)
             .put("total", total)
@@ -108,7 +109,7 @@ object Updater {
         if (prefs.notify) {
             UpdateNotifications.notifyAvailable(ctx, version, l.optString("notes"), l.optLong("size"), prefs.sound)
         }
-        if (UpdatePrefsCore.mayDownload(prefs, onWifi(ctx))) installVersion(ctx, version)
+        if (UpdatePrefsCore.mayDownload(prefs, onWifi(ctx))) installVersion(ctx, version, installAfter = prefs.autoInstall)
     }
 
     /** Checks in the background when the interval elapsed; called from the server scheduler. */
@@ -174,14 +175,17 @@ object Updater {
     private val busy get() = state == "downloading" || state == "installing"
 
     /** Downloads the latest release's APK and installs it; runs in the background. */
-    fun installLatest(ctx: Context): String? = installVersion(ctx, null)
+    fun installLatest(ctx: Context): String? = installVersion(ctx, null, installAfter = true)
 
     /**
      * Downloads and installs one release: the newest when [version] is blank, otherwise the
      * matching entry from the release list. Older versions are allowed and passed to Android as
      * a downgrade request, so the dashboard can offer every published version.
+     *
+     * With [installAfter] false the APK is only downloaded and the phone is notified that it is
+     * ready — that is what "download automatically, install when I say" means.
      */
-    fun installVersion(ctx: Context, version: String?): String? {
+    fun installVersion(ctx: Context, version: String?, installAfter: Boolean = true): String? {
         val all = catalog ?: JSONArray()
         val list = (0 until all.length()).map { all.getJSONObject(it) }
         val pick = if (version.isNullOrBlank()) list.firstOrNull()
@@ -193,7 +197,25 @@ object Updater {
         val url = pick.optString("apk").takeIf { it.startsWith("https://") }
             ?: return "No APK in release ${pick.optString("version")}"
         savedApk = null
-        return startJob(ctx) { apk -> download(ctx, url, apk) }
+        return startJob(ctx, installAfter = installAfter) { apk -> download(ctx, url, apk) }
+    }
+
+    /** Installs the APK that was already downloaded by a "download only" run. */
+    fun applyDownloaded(ctx: Context): String? {
+        val apk = File(ctx.cacheDir, "update.apk")
+        if (!apk.exists()) return "No downloaded update yet; download one first"
+        synchronized(this) {
+            if (busy) return "An update is already in progress"
+            state = "installing"; error = null
+        }
+        Thread({
+            try {
+                install(ctx, apk)
+            } catch (e: Exception) {
+                fail(e.message ?: e.toString())
+            }
+        }, "updater").apply { isDaemon = true; start() }
+        return null
     }
 
     private fun download(ctx: Context, url: String, apk: File) {
@@ -230,7 +252,7 @@ object Updater {
         }
     }
 
-    private fun startJob(ctx: Context, async: Boolean = true, fetch: (File) -> Unit): String? {
+    private fun startJob(ctx: Context, async: Boolean = true, installAfter: Boolean = true, fetch: (File) -> Unit): String? {
         synchronized(this) {
             if (busy) return "An update is already in progress"
             state = "downloading"; error = null; done = 0
@@ -239,8 +261,13 @@ object Updater {
             try {
                 val apk = File(ctx.cacheDir, "update.apk").also { it.delete() }
                 fetch(apk)
-                state = "installing"
-                install(ctx, apk)
+                if (installAfter) {
+                    state = "installing"
+                    install(ctx, apk)
+                } else {
+                    state = "ready"
+                    UpdateNotifications.notifyReady(ctx)
+                }
             } catch (e: Exception) {
                 fail(e.message ?: e.toString())
             }

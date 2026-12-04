@@ -4000,6 +4000,7 @@ const ACT = {
     renderUpdate();
   },
   updUpload: () => $('#apkPick').click(),
+  updApply: () => run(api('update/apply', {method: 'POST'}), 'Installing the downloaded update'),
   tsSettings,
   tsLogin: () => run(api('tailscale/login', {method: 'POST'}), 'Asking Tailscale for a login link'),
   tsTestDoh: () => run(api('tailscale/doh-test', {method: 'POST'}), 'DNS over HTTPS works'),
@@ -7627,6 +7628,8 @@ async function renderUpdate(refresh = false) {
     lines.push(`<div class="notice info"><span class="spinner"></span><span>Handing the update to Android…</span></div>`);
   } else if (u.state === 'confirm') {
     lines.push(`<div class="notice info">${icon('alert')}<span><b>Confirm on the phone:</b> tap the “Homedroid update ready” notification, then <b>Update</b>. This page reloads when the new version is running.</span></div>`);
+  } else if (u.state === 'ready') {
+    lines.push(`<div class="notice info">${icon('download')}<span><b>Update downloaded.</b> Install it when you are ready, or from the phone notification.</span></div>`);
   } else if (u.state === 'failed') {
     lines.push(`<div class="notice">${icon('alert')}<span>The update didn't install: ${esc(u.error)}</span></div>`);
   }
@@ -7643,6 +7646,7 @@ async function renderUpdate(refresh = false) {
       <div class="hint">Choosing an older version is a downgrade: Android may refuse it, and data written by the newer version can be unreadable. Export a backup first if you are unsure.</div></details>`);
   }
   lines.push(`<div class="row ipcam-actions">
+    ${u.ready ? `<button class="btn primary" data-act="updApply" ${busy ? 'disabled' : ''}>${icon('download')}Install the downloaded update</button>` : ''}
     ${u.available && l.apk ? `<button class="btn primary" data-act="updInstall" ${busy ? 'disabled' : ''}>${icon('download')}Download and install ${esc(l.version)}${l.size ? ` (${bytes(l.size)})` : ''}</button>` : ''}
     <button class="btn" data-act="updUpload" ${busy ? 'disabled' : ''}>${icon('upload')}Install an APK file…</button></div>`);
   if (prefs) {
