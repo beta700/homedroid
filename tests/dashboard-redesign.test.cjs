@@ -17,6 +17,28 @@ test('module update calls the selected-phone API and recovers its button after f
   assert.equal(calls[0].path, 'modules/jellyfin/update'); assert.equal(calls[0].options.method, 'POST');
   assert.equal(button.disabled, false);
 });
+test('release notes become a tidy grouped changelog', () => {
+  const start = script.indexOf('function releaseNotesHtml(notes, version, url)');
+  const fn = script.slice(start, script.indexOf('\n}', start) + 2);
+  const context = vm.createContext({esc: s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]))});
+  vm.runInContext(fn + '\nthis.releaseNotesHtml = releaseNotesHtml;', context);
+  const body = [
+    "## What's Changed",
+    '* fix: serialize apk runs by @beta700 in https://github.com/beta700/homedroid/pull/21',
+    '* feat: update center by @beta700 in https://github.com/beta700/homedroid/pull/22',
+    '* chore: release 0.9.8.2 (9082) by @beta700 in https://github.com/beta700/homedroid/pull/24',
+    '**Full Changelog**: https://github.com/beta700/homedroid/compare/v0.9.8.1...v0.9.8.2',
+  ].join('\n');
+  const html = context.releaseNotesHtml(body, '0.9.8.2', 'https://github.com/beta700/homedroid/releases/tag/v0.9.8.2');
+  assert.match(html, /3 changes in 0\.9\.8\.2/);
+  assert.match(html, />New</);
+  assert.match(html, />Fixes</);
+  assert.match(html, /serialize apk runs/);
+  assert.match(html, /#21/);
+  assert.doesNotMatch(html, /@beta700/);
+  assert.match(html, /Full changelog/);
+  assert.equal(context.releaseNotesHtml('', 'x'), '');
+});
 test('app updater flags older versions as downgrades', () => {
   const start = script.indexOf('function verNewer(a, b)');
   const fn = script.slice(start, script.indexOf('\n}', start) + 2);

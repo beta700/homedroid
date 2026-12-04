@@ -728,6 +728,8 @@ r.method == "GET" && seg == listOf("backup") -> backup()
     private fun tailscaleRoute(r: Request, seg: List<String>): Response {
         if (r.method == "GET" && seg.isEmpty()) return Response.json(tailscaleJson())
         if (r.method != "POST") return Response.error(404, "No such Tailscale endpoint")
+        // The DoH self-test only needs AdGuard Home, so it runs even before Tailscale is up.
+        if (seg == listOf("doh-test")) return dohTest()
         if (!cfg.tailscaleEnabled || daemon("tailscaled") == null) return Response.error(409, "Turn on the Tailscale module first")
         when (seg) {
             emptyList<String>() -> {
@@ -745,6 +747,16 @@ r.method == "GET" && seg == listOf("backup") -> backup()
     }
 
     private fun background(block: () -> Unit) = Thread(block, "tailscale-up").apply { isDaemon = true; start() }
+
+    /** Sends a real query through the DoH path (AdGuard Home) so the user can check it works. */
+    private fun dohTest(): Response {
+        val query = DohCore.query("example.com")
+        val answer = Doh.forward(query, Doh.UPSTREAM_PORT)
+            ?: return Response.error(502, "AdGuard Home didn't answer on 127.0.0.1:${Doh.UPSTREAM_PORT}")
+        val rcode = DohCore.rcode(answer)
+        if (rcode != 0) return Response.error(502, "The DNS server answered with error code $rcode")
+        return Response.json(JSONObject().put("ok", true).put("bytes", answer.size).put("rcode", rcode).put("path", DohCore.PATH))
+    }
 
     /** Validates and saves Tailscale settings present in [body]; returns an error, or null. */
     private fun saveTailscale(body: JSONObject): Response? {
