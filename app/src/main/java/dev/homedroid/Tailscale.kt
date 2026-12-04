@@ -132,9 +132,32 @@ class Tailscale(private val p: Paths, private val c: Config) {
         return o
     }
 
+    /**
+     * Tailnet devices that have an IPv4 address, as (name, 100.x.y.z). Read-only; used to
+     * register each device as a named client in AdGuard Home. Empty if tailscaled is down.
+     */
+    fun peerAddresses(): List<Pair<String, String>> {
+        val s = get("/localapi/v0/status")?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return emptyList()
+        val out = ArrayList<Pair<String, String>>()
+        fun add(o: JSONObject?) {
+            if (o == null) return
+            val name = o.optString("HostName").ifBlank {
+                o.optString("DNSName").trimEnd('.').substringBefore('.')
+            }
+            val ips = o.optJSONArray("TailscaleIPs") ?: return
+            for (i in 0 until ips.length()) {
+                val ip = ips.optString(i)
+                if (ip.isEmpty() || ip.contains(':')) continue // IPv4 only
+                out += (name.ifBlank { ip }) to ip
+            }
+        }
+        add(s.optJSONObject("Self"))
+        s.optJSONObject("Peer")?.let { peers -> peers.keys().forEach { add(peers.optJSONObject(it)) } }
+        return out
+    }
+
     /** GET on the local API over the Unix socket; null if tailscaled isn't answering. */
-    private fun get(path: String): String? = try {
-        LocalSocket().use { s ->
+    private fun get(path: String): String? = try {        LocalSocket().use { s ->
             s.connect(LocalSocketAddress(socket.path, LocalSocketAddress.Namespace.FILESYSTEM))
             s.soTimeout = 5000
             s.outputStream.write("GET $path HTTP/1.0\r\nHost: local-tailscaled.sock\r\n\r\n".toByteArray())
