@@ -21,4 +21,13 @@ class AdGuardClientsCoreTest {
         assertNull(AdGuardClientsCore.synthetic("not-an-ip"))
         assertNull(AdGuardClientsCore.synthetic(""))
     }
+
+    /** Two tailnet clients must map to two distinct AdGuard clients (no shared loopback). */
+    @Test fun distinguishesTwoTailnetClients() {
+        val a = AdGuardClientsCore.synthetic("100.78.145.66")
+        val b = AdGuardClientsCore.synthetic("100.72.53.126")
+        assertEquals("127.78.145.66", a)
+        assertEquals("127.72.53.126", b)
+        org.junit.Assert.assertNotEquals(a, b)
+    }
 }
