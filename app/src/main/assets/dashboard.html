@@ -3972,6 +3972,11 @@ const ACT = {
       run(api('tailscale/logout', {method: 'POST'}), 'Logged out of Tailscale');
   },
   restartSvc: b => run(api(`services/${encodeURIComponent(b.dataset.svc)}/restart`, {method: 'POST'}), 'Restarting ' + b.dataset.name),
+  startSvc: b => run(api(`services/${encodeURIComponent(b.dataset.svc)}/start`, {method: 'POST'}), 'Starting ' + b.dataset.name),
+  async stopSvc(b) {
+    if (!(await ask({title: `Stop ${b.dataset.name}?`, text: 'It stays stopped, also after a server restart, until you start it again.', confirm: 'Stop', danger: true}))) return;
+    run(api(`services/${encodeURIComponent(b.dataset.svc)}/stop`, {method: 'POST'}), 'Stopping ' + b.dataset.name);
+  },
   toggleJob(b) { const el = b.closest('#jobBox, #depJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
   install(b) { const x = findMod(b.dataset.id); run(api(`modules/${x.id}/install`, {method: 'POST'}), `Installing ${x.name}`); },
   modConnection: b => showModuleConnection(b.dataset.id),
@@ -4600,6 +4605,9 @@ function paintServices(el, d) {
       <div class="acts">
         ${o.port && v.state === 'running' ? `<a class="btn ghost sm icon" href="${appUrl(o.port)}" target="_blank" rel="noopener" title="Open :${o.port}" aria-label="Open">${icon('external')}</a>` : ''}
         <button class="btn ghost sm icon" data-act="logs" data-svc="${esc(v.name)}" data-name="${esc(o.name)}" title="Logs" aria-label="Logs">${icon('logs')}</button>
+        ${v.state === 'stopped'
+          ? `<button class="btn ghost sm icon" data-act="startSvc" data-svc="${esc(v.name)}" data-name="${esc(o.name)}" title="Start" aria-label="Start">${icon('play')}</button>`
+          : `<button class="btn ghost sm icon" data-act="stopSvc" data-svc="${esc(v.name)}" data-name="${esc(o.name)}" title="Stop" aria-label="Stop">${icon('stop')}</button>`}
         <button class="btn ghost sm icon" data-act="restartSvc" data-svc="${esc(v.name)}" data-name="${esc(o.name)}" title="Restart" aria-label="Restart">${icon('restart')}</button>
       </div></div>`;
   }).join('') || `<div class="empty">${icon('pulse')}<div>No services running yet.</div><a class="btn primary" href="#modules">Explore modules</a></div>`);

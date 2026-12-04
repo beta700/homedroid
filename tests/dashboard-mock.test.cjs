@@ -132,6 +132,16 @@ test('Mosquitto keeps its connection credentials out of polled status', async t 
   assert.equal(connection.headers.get('cache-control'), 'no-store');
   assert.deepEqual(connection.data, {port: 18830, username: 'homedroid', password: 'mock-default-password'});
 });
+test('services can be stopped and started from the overview controls', async t => {
+  const f = await fixture(t);
+  const svcs = (await f.request('services')).data;
+  const svc = svcs.find(s => s.state === 'running') || svcs[0];
+  assert.equal((await f.request(`services/${svc.name}/stop`, 'POST')).status, 200);
+  assert.equal((await f.request('services')).data.find(s => s.name === svc.name).state, 'stopped');
+  assert.equal((await f.request(`services/${svc.name}/start`, 'POST')).status, 200);
+  assert.equal((await f.request('services')).data.find(s => s.name === svc.name).state, 'running');
+  assert.equal((await f.request('services/nope/stop', 'POST')).status, 404);
+});
 test('module update shares the install progress job and rejects overlapping work', async t => {
   const f = await fixture(t);
   assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 200);
