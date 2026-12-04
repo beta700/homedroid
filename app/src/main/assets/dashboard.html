@@ -340,6 +340,16 @@ dialog[open] { animation: pop .14s var(--ease); }
 .notice.wrap > .spinner { flex: none; }
 .notice.wrap .btn { margin-left: 0; }
 .releasenotes { max-height: 220px; }
+/* Release notes: a tidy, grouped changelog instead of GitHub's raw body. */
+.wn-details > summary { cursor: pointer; }
+.wn { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.wn-head { font-weight: 600; margin-bottom: 6px; }
+.wn-group { margin-top: 6px; }
+.wn-title { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted, #8a8f98); }
+.wn ul { margin: 2px 0 0; padding-left: 18px; }
+.wn li { margin: 2px 0; }
+.wn-pr { font-size: 12px; opacity: .75; text-decoration: none; }
+.wn-changelog { display: inline-block; margin-top: 8px; font-size: 13px; }
 /* IPCam live view and capture previews */
 .live { overflow: hidden; margin-bottom: 16px; }
 .vf { position: relative; background: #000; overflow: hidden; margin: 0 auto; width: 100%; aspect-ratio: 4 / 3; }
@@ -2548,6 +2558,7 @@ function tailscaleInfo(t) {
     chips.push(`<span class="chip">${st.peersOnline} of ${st.peers} device${st.peers === 1 ? '' : 's'} online</span>`);
     if (st.serveUrl) chips.push(`<a class="chip" href="${esc(st.serveUrl)}" target="_blank" rel="noopener">${icon('external')}${t.serve === 'funnel' ? 'Public' : 'Tailnet'} HTTPS</a>`);
     if (st.dohUrl) chips.push(`<a class="chip" href="${esc(st.dohUrl)}" target="_blank" rel="noopener">${icon('external')}DNS over HTTPS</a>`);
+    if (t.doh) chips.push(`<button class="chip" data-act="tsTestDoh">${icon('pulse')}Test DoH</button>`);
     if (t.exitNode) chips.push(`<span class="chip">Exit node</span>`);
   }
   if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
@@ -3969,6 +3980,7 @@ const ACT = {
   updUpload: () => $('#apkPick').click(),
   tsSettings,
   tsLogin: () => run(api('tailscale/login', {method: 'POST'}), 'Asking Tailscale for a login link'),
+  tsTestDoh: () => run(api('tailscale/doh-test', {method: 'POST'}), 'DNS over HTTPS works'),
   async tsLogout() {
     if (await ask({title: 'Log out of Tailscale?', text: 'The phone leaves your tailnet until you log in again. Turn the module off instead to just pause it.', confirm: 'Log out', danger: true}))
       run(api('tailscale/logout', {method: 'POST'}), 'Logged out of Tailscale');
@@ -7531,6 +7543,34 @@ function verNewer(a, b) {
   }
   return false;
 }
+/**
+ * Turns a GitHub release body into a short, human changelog.
+ * Auto-generated bodies are a flat list like "* fix: thing by @user in https://…/pull/12";
+ * this drops the noise, groups by kind and keeps a link to each pull request.
+ */
+function releaseNotesHtml(notes, version, url) {
+  const groups = {new: [], fix: [], other: []};
+  let changelog = '';
+  for (const raw of String(notes || '').split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^\*{0,2}full changelog/i.test(line)) { changelog = (line.match(/https?:\/\/\S+/) || [])[0] || ''; continue; }
+    const m = line.match(/^[*\-]\s+(.*)$/);
+    if (!m) continue;
+    let text = m[1];
+    const pr = (text.match(/\/pull\/(\d+)/) || [])[1] || '';
+    text = text.replace(/\s+by\s+@[\w-]+\s+in\s+https?:\/\/\S+/i, '').replace(/\s*\(#\d+\)\s*$/, '').trim();
+    const kind = /^feat(\(|:|\b)/i.test(text) ? 'new' : /^fix(\(|:|\b)/i.test(text) ? 'fix' : 'other';
+    text = text.replace(/^(feat|fix|chore|ci|docs|test|refactor|perf|build)(\([^)]*\))?:\s*/i, '').trim();
+    if (text) groups[kind].push({text, pr, url});
+  }
+  const total = groups.new.length + groups.fix.length + groups.other.length;
+  if (!total) return '';
+  const block = (title, items) => items.length ? `<div class="wn-group"><div class="wn-title">${title}</div><ul>${items.map(i => `<li>${esc(i.text)}${i.pr ? ` <a class="wn-pr" href="${esc(i.url || '') || 'https://github.com'}" target="_blank" rel="noopener">#${i.pr}</a>` : ''}</li>`).join('')}</ul></div>` : '';
+  return `<div class="wn"><div class="wn-head">${total} change${total === 1 ? '' : 's'}${version ? ` in ${esc(version)}` : ''}</div>`
+    + block('New', groups.new) + block('Fixes', groups.fix) + block('Other', groups.other)
+    + (changelog ? `<a class="wn-changelog" href="${esc(changelog)}" target="_blank" rel="noopener">Full changelog</a>` : '') + '</div>';
+}
 async function renderUpdate(refresh = false) {
   clearTimeout(updateTimer);
   const box = $('#updateBox');
@@ -7561,7 +7601,7 @@ async function renderUpdate(refresh = false) {
   } else if (u.state === 'failed') {
     lines.push(`<div class="notice">${icon('alert')}<span>The update didn't install: ${esc(u.error)}</span></div>`);
   }
-  if (u.available && l.notes) lines.push(`<details><summary style="cursor:pointer">What's new in ${esc(l.version)}</summary><pre class="releasenotes" style="margin-top:8px">${esc(l.notes)}</pre></details>`);
+  if (u.available && l.notes) lines.push(`<details class="wn-details" open><summary>What's new in ${esc(l.version)}</summary>${releaseNotesHtml(l.notes, l.version, l.url)}</details>`);
   if (releases.length) {
     const opts = releases.map(r => {
       const tag = r.version === u.version ? ' · installed' : (verNewer(u.version, r.version) ? ' · downgrade' : '');
@@ -7570,6 +7610,7 @@ async function renderUpdate(refresh = false) {
     lines.push(`<details style="margin:6px 0"><summary style="cursor:pointer">Choose a version (${releases.length} available)</summary>
       <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><label class="field grow">Version<select id="updVersion">${opts}</select></label>
       <button class="btn" data-act="updInstallVersion" ${busy ? 'disabled' : ''}>${icon('download')}Install selected version</button></div>
+      <div id="updNotes" style="margin-top:8px"></div>
       <div class="hint">Choosing an older version is a downgrade: Android may refuse it, and data written by the newer version can be unreadable. Export a backup first if you are unsure.</div></details>`);
   }
   lines.push(`<div class="row ipcam-actions">
@@ -7599,6 +7640,16 @@ async function renderUpdate(refresh = false) {
     ${u.allowed ? '' : ' The first time, Android also asks you to allow Homedroid to install apps: turn on <b>Allow from this source</b>, then go back.'}
     The server restarts on the new version by itself; settings, apps and data are kept.</div>`);
   setHTML(box, lines.join(''));
+  const updSel = $('#updVersion');
+  const updNotes = $('#updNotes');
+  if (updSel && updNotes) {
+    const showNotes = () => {
+      const r = releases.find(x => x.version === updSel.value);
+      updNotes.innerHTML = r ? releaseNotesHtml(r.notes, r.version, r.url) : '';
+    };
+    updSel.onchange = showNotes;
+    showNotes();
+  }
   const prefsForm = $('#updatePrefsForm');
   if (prefsForm) {
     prefsForm.oninput = async () => {

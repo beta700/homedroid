@@ -132,6 +132,13 @@ test('Mosquitto keeps its connection credentials out of polled status', async t 
   assert.equal(connection.headers.get('cache-control'), 'no-store');
   assert.deepEqual(connection.data, {port: 18830, username: 'homedroid', password: 'mock-default-password'});
 });
+test('the DoH self-test reports a working resolver', async t => {
+  const f = await fixture(t);
+  const r = await f.request('tailscale/doh-test', 'POST');
+  assert.equal(r.status, 200);
+  assert.equal(r.data.ok, true);
+  assert.equal(r.data.rcode, 0);
+});
 test('services can be stopped and started from the overview controls', async t => {
   const f = await fixture(t);
   const svcs = (await f.request('services')).data;

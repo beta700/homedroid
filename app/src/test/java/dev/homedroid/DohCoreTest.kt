@@ -52,4 +52,19 @@ class DohCoreTest {
         // Nothing listens here; forward must give up quietly.
         assertNull(Doh.forward(ByteArray(12), 1))
     }
+
+    @Test fun buildsAWellFormedTypeAQuery() {
+        val q = DohCore.query("example.com")
+        assertTrue(DohCore.isQuery(q))
+        assertEquals(1, ((q[4].toInt() and 0xff) shl 8) or (q[5].toInt() and 0xff))
+        assertEquals(1, q[2].toInt() and 0x01)
+        // 12-byte header, "example"(7)+1, "com"(3)+1, root(1), QTYPE+QCLASS (4).
+        assertEquals(12 + 8 + 4 + 1 + 4, q.size)
+    }
+
+    @Test fun readsTheRcodeFromAnAnswer() {
+        assertEquals(-1, DohCore.rcode(ByteArray(3)))
+        assertEquals(0, DohCore.rcode(byteArrayOf(0, 0, 0x81.toByte(), 0x80.toByte())))
+        assertEquals(3, DohCore.rcode(byteArrayOf(0, 0, 0x81.toByte(), 0x83.toByte())))
+    }
 }

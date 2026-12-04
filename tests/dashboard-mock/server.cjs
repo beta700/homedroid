@@ -503,6 +503,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       if (s.length === 1) { const {authKey, clearAuthKey, ...safe} = b; Object.assign(p.tailscale, safe); if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false; }
       else if (s[1] === 'login') p.tailscale.loggedOut = false;
       else if (s[1] === 'logout') p.tailscale.loggedOut = true;
+      else if (s[1] === 'doh-test') return send(res, {ok: true, bytes: 73, rcode: 0, path: '/dns-query'});
       else return unknown(req, res); return send(res, ok);
     }
     if (s[0] === 'wol') {
