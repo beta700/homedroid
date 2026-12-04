@@ -350,6 +350,27 @@ dialog[open] { animation: pop .14s var(--ease); }
 .wn li { margin: 2px 0; }
 .wn-pr { font-size: 12px; opacity: .75; text-decoration: none; }
 .wn-changelog { display: inline-block; margin-top: 8px; font-size: 13px; }
+/* App updates card: a cleaner, calmer layout. */
+#updateBox { display: flex; flex-direction: column; gap: 12px; }
+.upd-badge { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 6px 12px; border-radius: 999px;
+  font-weight: 600; font-size: 13px; border: 1px solid var(--line); }
+.upd-badge.up { color: #0b7a5a; background: rgba(16, 185, 129, .12); border-color: rgba(16, 185, 129, .35); }
+.upd-badge.ok { color: var(--muted, #8a8f98); background: rgba(148, 163, 184, .1); }
+.upd-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+#updateBox .ipcam-actions { gap: 8px; flex-wrap: wrap; }
+#updateBox details > summary { cursor: pointer; font-weight: 600; }
+#updateBox .meter { height: 8px; border-radius: 999px; overflow: hidden; }
+/* Author signature: an aurora-gradient monogram, no libraries. */
+.sig { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sig-mono { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700;
+  letter-spacing: .5px; background: linear-gradient(135deg, #6d5efc, #12b5b0 55%, #f59e0b); box-shadow: 0 6px 18px rgba(109, 94, 252, .35); }
+.sig-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.sig-line { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
+.sig-name { font-weight: 700; background: linear-gradient(90deg, #6d5efc, #12b5b0 50%, #f59e0b);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sig.sm .sig-mono { width: 28px; height: 28px; border-radius: 9px; font-size: 12px; }
+@media (prefers-reduced-motion: no-preference) { .sig-mono { animation: sigglow 7s ease-in-out infinite; } }
+@keyframes sigglow { 0%, 100% { filter: none; } 50% { filter: saturate(1.25) brightness(1.07); } }
 /* IPCam live view and capture previews */
 .live { overflow: hidden; margin-bottom: 16px; }
 .vf { position: relative; background: #000; overflow: hidden; margin: 0 auto; width: 100%; aspect-ratio: 4 / 3; }
@@ -1206,6 +1227,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
     <div class="side-foot">
       <a href="#settings" class="update-pill hidden" data-update-pill><svg class="i"><use href="#i-sparkle"/></svg><span></span></a>
       <div class="hint ellipsis" id="sideDevice"></div>
+      <div class="sig sm" title="Mecheri Abdellatif"><span class="sig-mono" aria-hidden="true">MA</span><span class="sig-text"><span class="sig-line">Maintained by</span><span class="sig-name">Mecheri Abdellatif</span></span></div>
       <div class="row">
         <button class="btn ghost sm" data-act="theme" title="Colour mode: system, light or dark"><svg class="i"><use href="#i-auto" data-themeicon/></svg><span data-themelabel>Auto</span></button>
         <button class="btn ghost sm" data-act="logout"><svg class="i"><use href="#i-logout"/></svg>Log out</button>
@@ -7543,6 +7565,13 @@ function verNewer(a, b) {
   }
   return false;
 }
+/** The author's signature: an aurora-gradient monogram, drawn with CSS only. */
+function authorSignature(compact) {
+  return `<div class="sig${compact ? ' sm' : ''}" title="Mecheri Abdellatif">
+    <span class="sig-mono" aria-hidden="true">MA</span>
+    <span class="sig-text"><span class="sig-line">Maintained by</span><span class="sig-name">Mecheri Abdellatif</span></span>
+  </div>`;
+}
 /**
  * Turns a GitHub release body into a short, human changelog.
  * Auto-generated bodies are a flat list like "* fix: thing by @user in https://…/pull/12";
@@ -7639,6 +7668,8 @@ async function renderUpdate(refresh = false) {
   lines.push(`<div class="hint">${u.silent ? 'Updates install without a prompt on this phone.' : 'Android asks you to confirm each update on the phone.'}
     ${u.allowed ? '' : ' The first time, Android also asks you to allow Homedroid to install apps: turn on <b>Allow from this source</b>, then go back.'}
     The server restarts on the new version by itself; settings, apps and data are kept.</div>`);
+  lines.unshift(`<div class="upd-badge ${u.available ? 'up' : 'ok'}"><span class="dot"></span>${u.available ? `Update available: ${esc(l.version)}` : 'Up to date'}</div>`);
+  lines.push(authorSignature());
   setHTML(box, lines.join(''));
   const updSel = $('#updVersion');
   const updNotes = $('#updNotes');

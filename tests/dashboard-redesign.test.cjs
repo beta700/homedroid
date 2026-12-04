@@ -50,6 +50,17 @@ test('app updater flags older versions as downgrades', () => {
   assert.equal(context.verNewer('0.9.3', '0.9.5'), false);
   assert.equal(context.verNewer('0.9.3', '0.9.3'), false);
 });
+test('the author signature renders the monogram and name', () => {
+  const start = script.indexOf('function authorSignature(compact)');
+  const fn = script.slice(start, script.indexOf('\n}', start) + 2);
+  const context = vm.createContext({});
+  vm.runInContext(fn + '\nthis.authorSignature = authorSignature;', context);
+  const html = context.authorSignature();
+  assert.match(html, /Mecheri Abdellatif/);
+  assert.match(html, /sig-mono/);
+  assert.match(html, />MA</);
+  assert.match(html, /Maintained by/);
+});
 test('the update card offers the full update settings form', () => {
   assert.match(script, /id="updatePrefsForm"/);
   assert.match(script, /api\('update\/prefs'/);
