@@ -168,7 +168,12 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     },
     update: {state: 'idle', error: null, done: 0, total: 0, checkedAt: Math.floor(now() / 1000) - 1200,
       latest: {version: '0.9.5', published: '2026-11-20T10:12:00Z', apk: 'homedroid-0.9.5-arm64-v8a.apk', size: 18_912_331,
-        notes: 'Faster file browser\nCluster: copy folders between phones\nAI: Gemma 4 E2B in the catalog\nFixes for Tailscale Funnel'}},
+        notes: 'Faster file browser\nCluster: copy folders between phones\nAI: Gemma 4 E2B in the catalog\nFixes for Tailscale Funnel'},
+      releases: [
+        {version: '0.9.5', published: '2026-11-20T10:12:00Z', apk: 'homedroid-0.9.5-arm64-v8a.apk', size: 18_912_331, prerelease: false, notes: 'Faster file browser'},
+        {version: '0.9.4', published: '2026-11-02T09:00:00Z', apk: 'homedroid-0.9.4-arm64-v8a.apk', size: 18_800_000, prerelease: false, notes: 'Previous release'},
+        {version: '0.9.3', published: '2026-10-15T09:00:00Z', apk: 'homedroid-0.9.3-arm64-v8a.apk', size: 18_700_000, prerelease: true, notes: 'Older release'},
+      ]},
     version: VERSION,
     ai: {
       enabled: self, key: 'hd-' + hex(40), localSupported: true, runtimeInstalled: self, runtimeOutdated: false, runtimeBytes: 17_301_504,
@@ -466,10 +471,10 @@ function cameraState(p) {
 
 function updateJson(p) {
   const u = p.update;
-  return {version: p.version, versionCode: 94, latest: u.latest, available: !!u.latest && u.latest.version !== p.version && newer(u.latest.version, p.version),
+  return {version: p.version, versionCode: 94, latest: u.latest, releases: u.releases || [], available: !!u.latest && u.latest.version !== p.version && newer(u.latest.version, p.version),
     checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: true, silent: false};
 }
-const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+const newer = (a, b) => { const x = a.split('-')[0].split('.').map(Number), y = b.split('-')[0].split('.').map(Number); const n = Math.max(x.length, y.length); for (let i = 0; i < n; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 
 // ---- Media: a moving test pattern (PNG) and a tone (WAV), made without dependencies -------------
 const CRC = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });

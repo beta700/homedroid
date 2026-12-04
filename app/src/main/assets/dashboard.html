@@ -3898,6 +3898,16 @@ const ACT = {
     try { await api('update/install', {method: 'POST'}); toast('Downloading the update'); } catch (e) { toast(e.message, true); }
     renderUpdate();
   },
+  async updInstallVersion() {
+    const v = $('#updVersion')?.value || '';
+    const target = (update?.releases || []).find(r => r.version === v);
+    if (target && verNewer(update.version, target.version)) {
+      const ok = await ask({title: `Downgrade to ${v}?`, text: 'Android may refuse a downgrade. Your data is kept only if the install succeeds, and a newer version may have written data this one cannot read. Export a backup first if you are unsure.', confirm: 'Downgrade', danger: true});
+      if (!ok) return;
+    }
+    try { await api('update/install' + (v ? '?version=' + encodeURIComponent(v) : ''), {method: 'POST'}); toast(v ? `Installing ${v}` : 'Downloading the update'); } catch (e) { toast(e.message, true); }
+    renderUpdate();
+  },
   updUpload: () => $('#apkPick').click(),
   tsSettings,
   tsLogin: () => run(api('tailscale/login', {method: 'POST'}), 'Asking Tailscale for a login link'),
@@ -7430,6 +7440,16 @@ function showUpdatePill(u) {
     if (u?.available) a.querySelector('span').textContent = `Update to ${u.latest.version}`;
   });
 }
+/** True when release [a] is newer than [b]; the pre-release suffix only breaks ties. */
+function verNewer(a, b) {
+  const parts = v => String(v || '').split('-')[0].split('.').map(n => Number(n) || 0);
+  const x = parts(a), y = parts(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
 async function renderUpdate(refresh = false) {
   clearTimeout(updateTimer);
   const box = $('#updateBox');
@@ -7440,6 +7460,7 @@ async function renderUpdate(refresh = false) {
     return setHTML(box, `<div class="notice ${waitingForUpdate ? 'info' : ''}">${waitingForUpdate ? '<span class="spinner"></span>' : icon('alert')}<span>${esc(msg)}</span></div>`);
   }
   const u = update, l = u.latest, busy = ['downloading', 'installing', 'confirm'].includes(u.state);
+  const releases = Array.isArray(u.releases) ? u.releases : [];
   updateVersion ??= u.version;
   showUpdatePill(u);
   const lines = [`<div class="row" style="flex-wrap:wrap;gap:6px 14px">
@@ -7458,6 +7479,16 @@ async function renderUpdate(refresh = false) {
     lines.push(`<div class="notice">${icon('alert')}<span>The update didn't install: ${esc(u.error)}</span></div>`);
   }
   if (u.available && l.notes) lines.push(`<details><summary style="cursor:pointer">What's new in ${esc(l.version)}</summary><pre class="releasenotes" style="margin-top:8px">${esc(l.notes)}</pre></details>`);
+  if (releases.length) {
+    const opts = releases.map(r => {
+      const tag = r.version === u.version ? ' · installed' : (verNewer(u.version, r.version) ? ' · downgrade' : '');
+      return `<option value="${esc(r.version)}">${esc(r.version)}${r.published ? ` · ${new Date(r.published).toLocaleDateString()}` : ''}${tag}</option>`;
+    }).join('');
+    lines.push(`<details style="margin:6px 0"><summary style="cursor:pointer">Choose a version (${releases.length} available)</summary>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><label class="field grow">Version<select id="updVersion">${opts}</select></label>
+      <button class="btn" data-act="updInstallVersion" ${busy ? 'disabled' : ''}>${icon('download')}Install selected version</button></div>
+      <div class="hint">Choosing an older version is a downgrade: Android may refuse it, and data written by the newer version can be unreadable. Export a backup first if you are unsure.</div></details>`);
+  }
   lines.push(`<div class="row ipcam-actions">
     ${u.available && l.apk ? `<button class="btn primary" data-act="updInstall" ${busy ? 'disabled' : ''}>${icon('download')}Download and install ${esc(l.version)}${l.size ? ` (${bytes(l.size)})` : ''}</button>` : ''}
     <button class="btn" data-act="updUpload" ${busy ? 'disabled' : ''}>${icon('upload')}Install an APK file…</button></div>`);

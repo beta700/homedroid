@@ -248,7 +248,8 @@ class Dashboard(private val ctx: Context) {
             seg[0] == "tailscale" -> tailscaleRoute(r, seg.drop(1))
             r.method == "GET" && seg == listOf("update") -> Response.json(Updater.json(ctx, r.query["refresh"] == "1"))
             r.method == "POST" && seg == listOf("update", "install") ->
-                Updater.installLatest(ctx)?.let { Response.error(409, it) } ?: Response.ok()
+                Updater.installVersion(ctx, r.query["version"] ?: r.json().optString("version").ifBlank { null })
+                    ?.let { Response.error(409, it) } ?: Response.ok()
             r.method == "POST" && seg == listOf("update", "upload") ->
                 Updater.installUpload(ctx, r)?.let { Response.error(409, it) }
                     ?: Updater.error?.let { Response.error(400, it) } ?: Response.ok()

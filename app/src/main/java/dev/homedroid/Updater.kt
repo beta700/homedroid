@@ -39,6 +39,9 @@ object Updater {
     @Volatile private var done = 0L
     @Volatile private var total = 0L
     @Volatile private var latest: JSONObject? = null
+    @Volatile private var catalog: JSONArray? = null
+    /** The APK saved for a downgrade attempt, quoted in the instructions if Android refuses it. */
+    @Volatile private var savedApk: String? = null
     @Volatile private var checkedAt = 0L
     @Volatile private var checkError: String? = null
 
@@ -52,6 +55,7 @@ object Updater {
             .put("version", current.versionName)
             .put("versionCode", current.longVersionCode)
             .put("latest", l ?: JSONObject.NULL)
+            .put("releases", catalog ?: JSONArray())
             .put("available", l != null && newer(l.getString("version"), current.versionName ?: ""))
             .put("checkError", checkError ?: JSONObject.NULL)
             .put("checkedAt", checkedAt / 1000)
@@ -65,57 +69,110 @@ object Updater {
                 ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName == ctx.packageName)
     }
 
-    /** Reads the newest release from GitHub and picks the APK for this phone. */
+    /** Reads every published release with an APK for this phone and keeps the newest as [latest]. */
     private fun check(ctx: Context) {
         checkedAt = System.currentTimeMillis()
         try {
             // Not /releases/latest: GitHub leaves pre-releases out of it, and every beta is one.
-            val conn = open("https://api.github.com/repos/$REPO/releases?per_page=20", ctx)
-            val rel = newest(JSONArray(conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }))
-                ?: throw IOException("no release with an APK yet")
-            val assets = rel.getJSONArray("assets")
-            val apks = (0 until assets.length()).map { assets.getJSONObject(it) }.filter { it.getString("name").endsWith(".apk") }
-            val abi = when (Oci.archFor(Paths(ctx).libDir)) { "arm64" -> "arm64-v8a"; "arm" -> "armeabi-v7a"; else -> "x86_64" }
-            val apk = apks.firstOrNull { it.getString("name").endsWith("-$abi.apk") }
-                ?: apks.firstOrNull { it.getString("name").endsWith("-universal.apk") } ?: apks.firstOrNull()
-            latest = JSONObject()
-                .put("version", rel.getString("tag_name").removePrefix("v"))
-                .put("name", rel.optString("name"))
-                .put("notes", rel.optString("body"))
-                .put("url", rel.optString("html_url"))
-                .put("published", rel.optString("published_at"))
-                .put("apk", apk?.getString("browser_download_url") ?: JSONObject.NULL)
-                .put("apkName", apk?.getString("name") ?: JSONObject.NULL)
-                .put("size", apk?.optLong("size") ?: 0)
+            val conn = open("https://api.github.com/repos/$REPO/releases?per_page=30", ctx)
+            val all = releases(JSONArray(conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }), abi(ctx))
+            if (all.length() == 0) throw IOException("no release with an APK yet")
+            catalog = all
+            latest = all.getJSONObject(0)
             checkError = null
         } catch (e: Exception) {
             checkError = "Couldn't check GitHub for updates: ${e.message ?: e.javaClass.simpleName}"
         }
     }
 
+    private fun abi(ctx: Context) = when (Oci.archFor(Paths(ctx).libDir)) {
+        "arm64" -> "arm64-v8a"
+        "arm" -> "armeabi-v7a"
+        else -> "x86_64"
+    }
+
+    /**
+     * Every non-draft release that ships an APK for [abi], newest first, with the notes and the
+     * download URL the dashboard needs to offer older versions. Pure, so it is unit-tested.
+     */
+    fun releases(input: JSONArray, abi: String): JSONArray {
+        val list = (0 until input.length()).map { input.getJSONObject(it) }
+            .filter { r -> !r.optBoolean("draft") && r.optString("tag_name").isNotEmpty() }
+            .sortedWith { a, b ->
+                val x = a.getString("tag_name").removePrefix("v")
+                val y = b.getString("tag_name").removePrefix("v")
+                when {
+                    newer(x, y) -> -1
+                    newer(y, x) -> 1
+                    else -> 0
+                }
+            }
+        val out = JSONArray()
+        for (r in list) {
+            val assets = r.optJSONArray("assets") ?: JSONArray()
+            val apks = (0 until assets.length()).map { assets.getJSONObject(it) }
+                .filter { it.optString("name").endsWith(".apk") }
+            // Prefer this phone's ABI, then the universal build, then whatever is there.
+            val apk = apks.firstOrNull { it.optString("name").endsWith("-$abi.apk") }
+                ?: apks.firstOrNull { it.optString("name").endsWith("-universal.apk") }
+                ?: apks.firstOrNull()
+                ?: continue
+            out.put(JSONObject()
+                .put("version", r.getString("tag_name").removePrefix("v"))
+                .put("name", r.optString("name"))
+                .put("notes", r.optString("body"))
+                .put("url", r.optString("html_url"))
+                .put("published", r.optString("published_at"))
+                .put("prerelease", r.optBoolean("prerelease"))
+                .put("apk", apk.optString("browser_download_url"))
+                .put("apkName", apk.optString("name"))
+                .put("size", apk.optLong("size")))
+        }
+        return out
+    }
+
     private val busy get() = state == "downloading" || state == "installing"
 
     /** Downloads the latest release's APK and installs it; runs in the background. */
-    fun installLatest(ctx: Context): String? {
-        val url = latest?.optString("apk")?.takeIf { it.startsWith("https://") } ?: return "No APK in the latest release"
-        return startJob(ctx) { apk ->
-            val conn = open(url, ctx)
-            total = conn.contentLengthLong.coerceAtLeast(0)
-            conn.inputStream.use { input ->
-                apk.outputStream().use { out ->
-                    val buf = ByteArray(1 shl 16)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        done += n
-                    }
+    fun installLatest(ctx: Context): String? = installVersion(ctx, null)
+
+    /**
+     * Downloads and installs one release: the newest when [version] is blank, otherwise the
+     * matching entry from the release list. Older versions are allowed and passed to Android as
+     * a downgrade request, so the dashboard can offer every published version.
+     */
+    fun installVersion(ctx: Context, version: String?): String? {
+        val all = catalog ?: JSONArray()
+        val list = (0 until all.length()).map { all.getJSONObject(it) }
+        val pick = if (version.isNullOrBlank()) list.firstOrNull()
+            else list.firstOrNull { it.optString("version") == version }
+        if (pick == null) {
+            return if (version.isNullOrBlank()) "No APK in the latest release"
+            else "Version $version is not in the release list; press Check now and try again"
+        }
+        val url = pick.optString("apk").takeIf { it.startsWith("https://") }
+            ?: return "No APK in release ${pick.optString("version")}"
+        savedApk = null
+        return startJob(ctx) { apk -> download(ctx, url, apk) }
+    }
+
+    private fun download(ctx: Context, url: String, apk: File) {
+        val conn = open(url, ctx)
+        total = conn.contentLengthLong.coerceAtLeast(0)
+        conn.inputStream.use { input ->
+            apk.outputStream().use { out ->
+                val buf = ByteArray(1 shl 16)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    done += n
                 }
             }
         }
     }
 
-    /** Installs an APK uploaded from the browser. */
+    /** Installs an APK uploaded from the browser (an older one is a downgrade). */
     fun installUpload(ctx: Context, r: Request): String? {
         if (r.length <= 0 || r.length > 512L shl 20) return "Upload an APK of up to 512 MB"
         total = r.length
@@ -157,9 +214,10 @@ object Updater {
             ?: throw IOException("That file isn't an Android app")
         if (info.packageName != ctx.packageName) throw IOException("That APK is ${info.packageName}, not Homedroid")
         val mine = installed(ctx)
-        if (info.longVersionCode < mine.longVersionCode) {
-            throw IOException("That APK is an older version (${info.versionName}); Android won't downgrade")
-        }
+        // A lower versionCode is a downgrade. Stock Android only accepts one from adb (`-d`), so
+        // keep a copy the user can install that way, and still try in case this phone allows it.
+        val downgrade = info.longVersionCode < mine.longVersionCode
+        savedApk = if (downgrade) copyForAdb(ctx, apk, info.versionName)?.absolutePath else null
         @Suppress("DEPRECATION")
         val theirs = (info.signingInfo?.apkContentsSigners ?: info.signatures).orEmpty().map { it.toCharsString() }.toSet()
         val ours = mine.signingInfo?.apkContentsSigners.orEmpty().map { it.toCharsString() }.toSet()
@@ -190,6 +248,16 @@ object Updater {
 
     private fun installed(ctx: Context): PackageInfo =
         ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+
+    /** Copies a downgrade APK to app storage so a computer can install it with `adb install -d`. */
+    private fun copyForAdb(ctx: Context, apk: File, version: String?): File? = try {
+        val dir = File(ctx.getExternalFilesDir(null), "updates").also { it.mkdirs() }
+        val out = File(dir, "homedroid-${version ?: "downgrade"}.apk")
+        apk.inputStream().use { input -> out.outputStream().use { output -> input.copyTo(output) } }
+        out
+    } catch (_: Exception) {
+        null
+    }
 
     private fun open(url: String, ctx: Context): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
@@ -238,7 +306,13 @@ object Updater {
                 else -> {
                     Config(ctx).resumeAfterUpdate = false
                     ctx.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
-                    fail(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Android didn't install the update")
+                    val raw = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Android didn't install the update"
+                    fail(
+                        if (raw.contains("VERSION_DOWNGRADE")) {
+                            val where = savedApk?.let { " The APK is saved on the phone at $it." } ?: ""
+                            "Android blocks in-app downgrades on this phone.$where With USB debugging on a computer: adb pull <path>, then adb install -d -r <file>. Your data is kept. ($raw)"
+                        } else raw,
+                    )
                 }
             }
         }
