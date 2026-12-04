@@ -7532,6 +7532,8 @@ async function renderUpdate(refresh = false) {
   }
   const u = update, l = u.latest, busy = ['downloading', 'installing', 'confirm'].includes(u.state);
   const releases = Array.isArray(u.releases) ? u.releases : [];
+  let prefs = null;
+  try { prefs = await api('update/prefs'); } catch (e) { /* older builds during an update */ }
   updateVersion ??= u.version;
   showUpdatePill(u);
   const lines = [`<div class="row" style="flex-wrap:wrap;gap:6px 14px">
@@ -7563,10 +7565,51 @@ async function renderUpdate(refresh = false) {
   lines.push(`<div class="row ipcam-actions">
     ${u.available && l.apk ? `<button class="btn primary" data-act="updInstall" ${busy ? 'disabled' : ''}>${icon('download')}Download and install ${esc(l.version)}${l.size ? ` (${bytes(l.size)})` : ''}</button>` : ''}
     <button class="btn" data-act="updUpload" ${busy ? 'disabled' : ''}>${icon('upload')}Install an APK file…</button></div>`);
+  if (prefs) {
+    const sel = (name, label, value, choices) => `<label class="field">${label}<select name="${name}">${choices.map(([v, t]) => `<option value="${v}" ${String(value) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    const chk = (name, label, value) => `<label class="row" style="gap:8px;align-items:center"><input type="checkbox" name="${name}" ${value ? 'checked' : ''}><span>${label}</span></label>`;
+    const intervals = (prefs.intervals || [0, 1, 3, 6, 12, 24]).map(h => [h, h === 0 ? 'Only when I ask' : `Every ${h} hour${h > 1 ? 's' : ''}`]);
+    lines.push(`<details style="margin:6px 0"><summary style="cursor:pointer">Update settings</summary>
+      <form id="updatePrefsForm" class="ipcam-stack" style="margin-top:8px">
+        <div class="row" style="flex-wrap:wrap;gap:10px">
+          ${sel('channel', 'Channel', prefs.channel, [['stable', 'Stable'], ['beta', 'Beta (pre-releases)']])}
+          ${sel('checkEveryHours', 'Automatic checks', prefs.checkEveryHours, intervals)}
+        </div>
+        ${chk('notify', 'Notify me when an update is available', prefs.notify)}
+        ${chk('sound', 'Play a sound with the notification', prefs.sound)}
+        ${chk('autoDownload', 'Download updates automatically', prefs.autoDownload)}
+        ${chk('wifiOnly', 'Only download over Wi-Fi', prefs.wifiOnly)}
+        ${chk('autoInstall', 'Install automatically once downloaded (needs silent install)', prefs.autoInstall)}
+        ${chk('keepApk', 'Keep the downloaded APK (for adb or a downgrade)', prefs.keepApk)}
+        <div class="row ipcam-actions"><button class="btn sm" type="button" id="updPrefsReset">${icon('sync')}Use recommended</button>
+        <span class="hint">Recommended: stable, checked every 6 hours, notify on, downloads only when you ask.</span></div>
+      </form></details>`);
+  }
   lines.push(`<div class="hint">${u.silent ? 'Updates install without a prompt on this phone.' : 'Android asks you to confirm each update on the phone.'}
     ${u.allowed ? '' : ' The first time, Android also asks you to allow Homedroid to install apps: turn on <b>Allow from this source</b>, then go back.'}
     The server restarts on the new version by itself; settings, apps and data are kept.</div>`);
   setHTML(box, lines.join(''));
+  const prefsForm = $('#updatePrefsForm');
+  if (prefsForm) {
+    prefsForm.oninput = async () => {
+      const body = {
+        channel: prefsForm.channel.value,
+        checkEveryHours: Number(prefsForm.checkEveryHours.value),
+        notify: prefsForm.notify.checked,
+        autoDownload: prefsForm.autoDownload.checked,
+        autoInstall: prefsForm.autoInstall.checked,
+        wifiOnly: prefsForm.wifiOnly.checked,
+        keepApk: prefsForm.keepApk.checked,
+        sound: prefsForm.sound.checked,
+      };
+      try { await api('update/prefs', {method: 'POST', body}); } catch (e) { toast(e.message, true); }
+    };
+  }
+  const prefsReset = $('#updPrefsReset');
+  if (prefsReset) prefsReset.onclick = async () => {
+    try { await api('update/prefs', {method: 'POST', body: {reset: true}}); toast('Recommended update settings restored'); } catch (e) { toast(e.message, true); }
+    renderUpdate();
+  };
   if (busy) updateTimer = setTimeout(() => tab === 'settings' && renderUpdate(), 1500);
   if (u.state === 'installing' || u.state === 'confirm') waitForNewVersion();
 }

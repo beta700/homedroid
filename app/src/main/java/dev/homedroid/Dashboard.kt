@@ -267,6 +267,11 @@ r.method == "GET" && seg == listOf("backup") -> backup()
             r.method == "POST" && seg == listOf("update", "upload") ->
                 Updater.installUpload(ctx, r)?.let { Response.error(409, it) }
                     ?: Updater.error?.let { Response.error(400, it) } ?: Response.ok()
+            r.method == "GET" && seg == listOf("update", "prefs") -> Response.json(updatePrefsJson(cfg))
+            r.method == "POST" && seg == listOf("update", "prefs") -> {
+                saveUpdatePrefs(cfg, r.json())
+                Response.json(updatePrefsJson(cfg))
+            }
             else -> Response.error(404, "no such endpoint")
         }
     }
@@ -590,6 +595,49 @@ r.method == "GET" && seg == listOf("backup") -> backup()
             tmp.delete()
         }
         return Response.json(JSONObject().put("ok", true).put("bytes", written))
+    }
+
+    /** The update preferences, plus the recommended values so the UI can offer a reset. */
+    private fun updatePrefsJson(cfg: Config): JSONObject {
+        val p = cfg.updatePrefs
+        val r = UpdatePrefsCore.RECOMMENDED
+        return JSONObject()
+            .put("channel", p.channel)
+            .put("checkEveryHours", p.checkEveryHours)
+            .put("notify", p.notify)
+            .put("autoDownload", p.autoDownload)
+            .put("autoInstall", p.autoInstall)
+            .put("wifiOnly", p.wifiOnly)
+            .put("keepApk", p.keepApk)
+            .put("sound", p.sound)
+            .put("intervals", org.json.JSONArray(UpdatePrefsCore.INTERVALS))
+            .put(
+                "recommended",
+                JSONObject().put("channel", r.channel).put("checkEveryHours", r.checkEveryHours)
+                    .put("notify", r.notify).put("autoDownload", r.autoDownload).put("autoInstall", r.autoInstall)
+                    .put("wifiOnly", r.wifiOnly).put("keepApk", r.keepApk).put("sound", r.sound),
+            )
+    }
+
+    /** Applies a partial update; `{ "reset": true }` restores the recommended values. */
+    private fun saveUpdatePrefs(cfg: Config, body: JSONObject) {
+        if (body.optBoolean("reset")) {
+            cfg.updatePrefs = UpdatePrefsCore.RECOMMENDED
+            return
+        }
+        val cur = cfg.updatePrefs
+        cfg.updatePrefs = UpdatePrefsCore.normalize(
+            UpdatePrefs(
+                channel = body.optString("channel", cur.channel),
+                checkEveryHours = body.optInt("checkEveryHours", cur.checkEveryHours),
+                notify = body.optBoolean("notify", cur.notify),
+                autoDownload = body.optBoolean("autoDownload", cur.autoDownload),
+                autoInstall = body.optBoolean("autoInstall", cur.autoInstall),
+                wifiOnly = body.optBoolean("wifiOnly", cur.wifiOnly),
+                keepApk = body.optBoolean("keepApk", cur.keepApk),
+                sound = body.optBoolean("sound", cur.sound),
+            ),
+        )
     }
 
     /** Takes over app or deployment [id] from another phone; runs as a job on this phone. */

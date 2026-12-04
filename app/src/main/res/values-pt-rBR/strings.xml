@@ -332,4 +332,13 @@
     <string name="apps_mosquitto_description">Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.</string>
     <string name="apps_mosquitto_resource_note">O uso de memória aumenta com a quantidade de dispositivos conectados e mensagens na fila.</string>
     <string name="apps_connection_details">Porta %1$d\nUsuário %2$s\nSenha padrão %3$s</string>
+    <string name="update_notif_channel">Atualizações do app</string>
+    <string name="update_notif_channel_silent">Atualizações do app (silencioso)</string>
+    <string name="update_available_title">Homedroid %1$s está disponível</string>
+    <string name="update_available_text">Toque em Baixar para obter %1$s (%2$s). Configurações, apps e dados são mantidos.</string>
+    <string name="update_download_action">Baixar</string>
+    <string name="update_downloading_title">Baixando a atualização do Homedroid</string>
+    <string name="update_progress">%1$s de %2$s</string>
+    <string name="update_ready_title">Atualização do Homedroid pronta</string>
+    <string name="update_ready_text">Toque para instalar</string>
 </resources>

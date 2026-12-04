@@ -475,6 +475,11 @@ function updateJson(p) {
     checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: true, silent: false};
 }
 const newer = (a, b) => { const x = a.split('-')[0].split('.').map(Number), y = b.split('-')[0].split('.').map(Number); const n = Math.max(x.length, y.length); for (let i = 0; i < n; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+const UPDATE_PREFS_DEFAULTS = {channel: 'stable', checkEveryHours: 6, notify: true, autoDownload: false, autoInstall: false, wifiOnly: true, keepApk: true, sound: true};
+function updatePrefsJson(p) {
+  const d = p.updatePrefs || UPDATE_PREFS_DEFAULTS;
+  return {...d, intervals: [0, 1, 3, 6, 12, 24], recommended: UPDATE_PREFS_DEFAULTS};
+}
 
 // ---- Media: a moving test pattern (PNG) and a tone (WAV), made without dependencies -------------
 const CRC = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
@@ -564,6 +569,6 @@ module.exports = {
   ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, bump, walk, treeSize,
   status, services, serviceList, daemon, modules, job, deploys, deployJson, settings, logs, tailscaleJson,
-  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, networkJson, cameraJson, cameraState, updateJson,
+  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, networkJson, cameraJson, cameraState, updateJson, updatePrefsJson,
   frame, pcm, wav, crc32, serviceNames,
 };
