@@ -13,6 +13,8 @@ class UpdatePrefsCoreTest {
         assertTrue(p.notify)
         assertFalse(p.autoDownload)
         assertFalse(p.autoInstall)
+        assertTrue(p.checkOnStart)
+        assertTrue(p.checkOnWifi)
         assertTrue(p.wifiOnly)
         assertTrue(p.keepApk)
         assertTrue(p.sound)

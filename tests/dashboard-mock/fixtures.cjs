@@ -476,7 +476,7 @@ function updateJson(p) {
     checkError: null, checkedAt: u.checkedAt, state: u.state, ready: u.state === 'ready', error: u.error, done: u.done, total: u.total, allowed: true, silent: false};
 }
 const newer = (a, b) => { const x = a.split('-')[0].split('.').map(Number), y = b.split('-')[0].split('.').map(Number); const n = Math.max(x.length, y.length); for (let i = 0; i < n; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-const UPDATE_PREFS_DEFAULTS = {channel: 'stable', checkEveryHours: 6, notify: true, autoDownload: false, autoInstall: false, wifiOnly: true, keepApk: true, sound: true};
+const UPDATE_PREFS_DEFAULTS = {channel: 'stable', checkEveryHours: 6, notify: true, autoDownload: false, autoInstall: false, checkOnStart: true, checkOnWifi: true, wifiOnly: true, keepApk: true, sound: true};
 function updatePrefsJson(p) {
   const d = p.updatePrefs || UPDATE_PREFS_DEFAULTS;
   return {...d, intervals: [0, 1, 3, 6, 12, 24], recommended: UPDATE_PREFS_DEFAULTS};

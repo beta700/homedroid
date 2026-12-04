@@ -9,6 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -175,6 +178,21 @@ class ServerService : Service() {
             { runCatching { Updater.maybeCheckAsync(this) } },
             90, 30, TimeUnit.MINUTES,
         )
+        // Also check the moment the server comes up and when the phone joins Wi-Fi.
+        runCatching { Updater.triggerCheck(this, "start") }
+        runCatching { watchWifiForUpdates() }
+    }
+
+    /** Asks for an update check when the phone joins a Wi-Fi network. Best-effort. */
+    private fun watchWifiForUpdates() {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    runCatching { Updater.triggerCheck(this@ServerService, "wifi") }
+                }
+            }
+        })
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

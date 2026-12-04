@@ -103,6 +103,8 @@ class Config(ctx: Context) {
                 notify = prefs.getBoolean("update_notify", true),
                 autoDownload = prefs.getBoolean("update_auto_download", false),
                 autoInstall = prefs.getBoolean("update_auto_install", false),
+                checkOnStart = prefs.getBoolean("update_check_start", true),
+                checkOnWifi = prefs.getBoolean("update_check_wifi", true),
                 wifiOnly = prefs.getBoolean("update_wifi_only", true),
                 keepApk = prefs.getBoolean("update_keep_apk", true),
                 sound = prefs.getBoolean("update_sound", true),
@@ -114,6 +116,8 @@ class Config(ctx: Context) {
             .putBoolean("update_notify", v.notify)
             .putBoolean("update_auto_download", v.autoDownload)
             .putBoolean("update_auto_install", v.autoInstall)
+            .putBoolean("update_check_start", v.checkOnStart)
+            .putBoolean("update_check_wifi", v.checkOnWifi)
             .putBoolean("update_wifi_only", v.wifiOnly)
             .putBoolean("update_keep_apk", v.keepApk)
             .putBoolean("update_sound", v.sound)
