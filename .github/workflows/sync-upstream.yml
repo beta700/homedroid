@@ -212,7 +212,7 @@ jobs:
             title="Upstream sync: ${{ steps.bump.outputs.name || 'no version change' }}"
           fi
           if ! gh pr create --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" \
-            --title "$title" --body-file "$RUNNER_TEMP/pr.md" --label upstream-sync 2>"$RUNNER_TEMP/pr.err"; then
+            --title "$title" --body-file "$RUNNER_TEMP/pr.md" 2>"$RUNNER_TEMP/pr.err"; then
             num=$(gh pr list --head "${SYNC_BRANCH}" --state all --json number --jq '.[0].number // empty' 2>/dev/null || true)
             if [ -n "$num" ] && gh pr reopen "$num" >/dev/null 2>&1; then
               echo "::notice title=sync-pr::reopened pull request #${num}"
