@@ -188,9 +188,13 @@ jobs:
         if: (steps.merge.outputs.result == 'conflict') || ((steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.state.outputs.ahead != '0')
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
-          existing=$(gh pr list --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" --state open --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          repo="${GITHUB_REPOSITORY}"
+          owner="${repo%%/*}"
+          existing=$(gh api "repos/${repo}/pulls?state=open&head=${owner}:${SYNC_BRANCH}" --jq '.[0].number // empty' 2>/dev/null || true)
+          echo "::notice title=sync-debug::HEAD=$(git rev-parse --short HEAD) remote=$(git rev-parse --short "refs/remotes/origin/${SYNC_BRANCH}" 2>/dev/null || echo none) open=[${existing}]"
           if [ -n "$existing" ]; then
             # A pending pull request may hold manual conflict resolutions: never overwrite it.
             echo "reused=true" >> "$GITHUB_OUTPUT"
@@ -201,7 +205,6 @@ jobs:
             echo "::error title=sync-push::$(tr '\n' ' ' < "$RUNNER_TEMP/push.err" | cut -c1-800)"
             exit 1
           fi
-          gh label create upstream-sync --color ededed --description "Automatic upstream sync" >/dev/null 2>&1 || true
           if [ "${{ steps.merge.outputs.result }}" = "conflict" ]; then
             {
               echo "The upstream sync hit conflicts: the files below changed on both sides."
@@ -220,10 +223,12 @@ jobs:
             } > "$RUNNER_TEMP/pr.md"
             title="Upstream sync: ${{ steps.bump.outputs.name || 'no version change' }}"
           fi
+          body=$(cat "$RUNNER_TEMP/pr.md")
           created=false
           for i in 1 2 3 4 5 6; do
-            if gh pr create --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" \
-              --title "$title" --body-file "$RUNNER_TEMP/pr.md" 2>"$RUNNER_TEMP/pr.err"; then
+            # The REST API takes "owner:branch" for head, which avoids gh guessing the repository.
+            if gh api -X POST "repos/${repo}/pulls" -f title="$title" \
+              -f head="${owner}:${SYNC_BRANCH}" -f base="${TARGET_BRANCH}" -f body="$body" >/dev/null 2>"$RUNNER_TEMP/pr.err"; then
               created=true
               break
             fi
@@ -241,16 +246,19 @@ jobs:
         if: (steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.state.outputs.ahead != '0' && steps.pr.outputs.reused != 'true'
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
-          pr=$(gh pr list --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" --state open --json number --jq '.[0].number // empty')
+          repo="${GITHUB_REPOSITORY}"
+          owner="${repo%%/*}"
+          pr=$(gh api "repos/${repo}/pulls?state=open&head=${owner}:${SYNC_BRANCH}" --jq '.[0].number // empty')
           if [ -z "$pr" ]; then
             echo "::error title=sync-merge::no open pull request for ${SYNC_BRANCH}"
             exit 1
           fi
           merged=false
           for i in 1 2 3 4 5 6; do
-            if gh pr merge "$pr" --squash --delete-branch 2>"$RUNNER_TEMP/merge-pr.err"; then
+            if gh api -X PUT "repos/${repo}/pulls/${pr}/merge" -f merge_method=squash --jq '.merged' >/dev/null 2>"$RUNNER_TEMP/merge-pr.err"; then
               merged=true
               break
             fi
@@ -267,6 +275,7 @@ jobs:
         if: steps.bump.outputs.tag != '' && (steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.pr.outputs.reused != 'true'
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           sha=""
@@ -288,6 +297,8 @@ jobs:
 
       - name: Report unexpected failure
         if: steps.merge.outputs.result == 'failed'
+        env:
+          GH_REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
           if [ -f "$RUNNER_TEMP/merge.log" ]; then
