@@ -491,8 +491,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (s[0] === 'update' && method === 'POST' && ['install', 'upload'].includes(s[1])) {
       if (['downloading', 'installing'].includes(p.update.state)) fail(409, 'An update is already running');
-      p.update.state = 'downloading'; p.update.done = 0; p.update.total = p.update.latest.size;
-      later(() => { p.update.done = p.update.total; p.update.state = 'installing'; later(() => { p.version = p.update.latest.version; p.update.state = 'idle'; }); }); return send(res, ok);
+      const wanted = url.searchParams.get('version');
+      const target = wanted ? (p.update.releases || []).find(r => r.version === wanted) : p.update.latest;
+      if (!target) fail(404, `Version ${wanted} is not in the release list`);
+      p.update.state = 'downloading'; p.update.done = 0; p.update.total = target.size;
+      later(() => { p.update.done = p.update.total; p.update.state = 'installing'; later(() => { p.version = target.version; p.update.state = 'idle'; }); }); return send(res, ok);
     }
     if (s[0] === 'files' && filesRoute(p, s.slice(1), method, b, raw, req, res, url) !== false) return;
     if (s[0] === 'camera' && await cameraRoute(p, s.slice(1), method, b, req, res, url) !== false) return;

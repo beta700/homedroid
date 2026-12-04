@@ -64,6 +64,20 @@ test('module update shares the install progress job and rejects overlapping work
   assert.equal(f.server.state.self.apps.find(a => a.def.id === 'jellyfin').update.status, 'current');
   assert.equal((await f.request('modules/immich/update', 'POST')).status, 409);
 });
+test('app updater lists every release and installs a chosen older one', async t => {
+  const f = await fixture(t);
+  const view = (await f.request('update')).data;
+  assert.equal(view.version, '0.9.4');
+  assert.deepEqual(view.releases.map(r => r.version), ['0.9.5', '0.9.4', '0.9.3']);
+  assert.equal(view.latest.version, '0.9.5');
+  assert.equal(view.available, true);
+  assert.equal((await f.request('update/install?version=0.9.3', 'POST')).status, 200);
+  assert.equal((await f.request('update/install?version=0.9.3', 'POST')).status, 409);
+  await sleep(60);
+  assert.equal((await f.request('status')).data.version, '0.9.3');
+  assert.equal((await f.request('update')).data.available, true);
+  assert.equal((await f.request('update/install?version=1.2.3', 'POST')).status, 404);
+});
 test('module check-updates and update-all update only eligible outdated apps sequentially', async t => {
   const f = await fixture(t);
   const before = (await f.request('modules')).data;

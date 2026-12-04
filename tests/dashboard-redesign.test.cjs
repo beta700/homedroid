@@ -17,6 +17,55 @@ test('module update calls the selected-phone API and recovers its button after f
   assert.equal(calls[0].path, 'modules/jellyfin/update'); assert.equal(calls[0].options.method, 'POST');
   assert.equal(button.disabled, false);
 });
+test('app updater flags older versions as downgrades', () => {
+  const start = script.indexOf('function verNewer(a, b)');
+  const fn = script.slice(start, script.indexOf('\n}', start) + 2);
+  const context = vm.createContext({});
+  vm.runInContext(fn + '\nthis.verNewer = verNewer;', context);
+  assert.equal(context.verNewer('0.9.7.1', '0.9.7'), true);
+  assert.equal(context.verNewer('0.9.7', '0.9.7.1'), false);
+  assert.equal(context.verNewer('0.9.5', '0.9.3'), true);
+  assert.equal(context.verNewer('0.9.3', '0.9.5'), false);
+  assert.equal(context.verNewer('0.9.3', '0.9.3'), false);
+});
+test('installing a chosen older version confirms the downgrade first', async () => {
+  const start = script.indexOf('  async updInstallVersion()');
+  const method = script.slice(start, script.indexOf('\n  updUpload:', start));
+  const fnStart = script.indexOf('function verNewer(a, b)');
+  const fn = script.slice(fnStart, script.indexOf('\n}', fnStart) + 2);
+  const calls = [], asked = [];
+  const context = vm.createContext({
+    update: {version: '0.9.5', releases: [{version: '0.9.3'}, {version: '0.9.5'}]},
+    $: () => ({value: '0.9.3'}),
+    ask: async q => { asked.push(q); return true; },
+    api: async (path, options) => { calls.push({path, options}); },
+    toast: () => {}, renderUpdate: () => {},
+  });
+  vm.runInContext(fn, context);
+  await vm.runInContext(`const ACT = {${method}}; ACT.updInstallVersion()`, context);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0].title, /Downgrade to 0\.9\.3/);
+  assert.equal(calls[0].path, 'update/install?version=0.9.3');
+  assert.equal(calls[0].options.method, 'POST');
+});
+test('installing the newest version skips the downgrade prompt', async () => {
+  const start = script.indexOf('  async updInstallVersion()');
+  const method = script.slice(start, script.indexOf('\n  updUpload:', start));
+  const fnStart = script.indexOf('function verNewer(a, b)');
+  const fn = script.slice(fnStart, script.indexOf('\n}', fnStart) + 2);
+  const calls = [], asked = [];
+  const context = vm.createContext({
+    update: {version: '0.9.5', releases: [{version: '0.9.5'}]},
+    $: () => ({value: '0.9.5'}),
+    ask: async q => { asked.push(q); return true; },
+    api: async (path, options) => { calls.push({path, options}); },
+    toast: () => {}, renderUpdate: () => {},
+  });
+  vm.runInContext(fn, context);
+  await vm.runInContext(`const ACT = {${method}}; ACT.updInstallVersion()`, context);
+  assert.equal(asked.length, 0);
+  assert.equal(calls[0].path, 'update/install?version=0.9.5');
+});
 test('SSH command and setup guides use the selected phone port', async () => {
   const elements = new Map();
   const element = s => { if (!elements.has(s)) elements.set(s, {textContent: ''}); return elements.get(s); };
