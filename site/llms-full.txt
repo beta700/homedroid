@@ -1,12 +1,12 @@
 # Homedroid: an old Android phone as a home server
 
-Version: 0.9.8.4
+Version: 0.9.8.1-beta
 Last updated: 2026-12-04
 Author: Sudipta Goswami
 Website: https://homedroid.seltiv.com/
 Source: https://github.com/sudiptacmd/homedroid
 License: https://github.com/sudiptacmd/homedroid/blob/main/LICENSE (GPL-3.0)
-Downloads: https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8.4
+Downloads: https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8.1-beta
 
 Homedroid is an Android home server app that runs without root or Termux. Install one APK, start the server, and open the web dashboard from a browser. The phone runs the services; the browser manages them. This is beta software.
 
@@ -150,7 +150,7 @@ https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mail.md
 https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/wifi-repeater.md
 https://github.com/sudiptacmd/homedroid/blob/main/desktop/README.md
 https://github.com/sudiptacmd/homedroid/blob/main/docs/desktop-protocol.md
-https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v0.9.8.4.md
+https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v0.9.8.1-beta.md
 
 Screenshots: phone captures from an emulator and actual dashboard UI with mock API data. They are demonstrations, not hardware benchmarks.
 
