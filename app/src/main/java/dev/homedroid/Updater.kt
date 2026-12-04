@@ -120,6 +120,25 @@ object Updater {
         Thread({ if (!busy) check(ctx) }, "updater-check").apply { isDaemon = true; start() }
     }
 
+    /** How often an event ("start", "wifi") may trigger a check, whatever the interval says. */
+    private const val EVENT_THROTTLE_MS = 15 * 60_000L
+    @Volatile private var lastEventCheck = 0L
+
+    /** Runs a check when the app/server starts or the phone joins Wi-Fi, if the user enabled it. */
+    fun triggerCheck(ctx: Context, trigger: String) {
+        val prefs = Config(ctx).updatePrefs
+        val enabled = when (trigger) {
+            "start" -> prefs.checkOnStart
+            "wifi" -> prefs.checkOnWifi
+            else -> false
+        }
+        if (!enabled || busy) return
+        val now = System.currentTimeMillis()
+        if (now - lastEventCheck < EVENT_THROTTLE_MS) return
+        lastEventCheck = now
+        maybeCheckAsync(ctx, force = true)
+    }
+
     private fun onWifi(ctx: Context): Boolean {
         val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return false
         val net = cm.activeNetwork ?: return false

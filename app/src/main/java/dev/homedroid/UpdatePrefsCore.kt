@@ -14,6 +14,10 @@ data class UpdatePrefs(
     val autoDownload: Boolean = false,
     /** Install as soon as it is downloaded, without asking (only possible when the system allows it). */
     val autoInstall: Boolean = false,
+    /** Check when the server or the app starts, not only on the timer. */
+    val checkOnStart: Boolean = true,
+    /** Check when the phone joins a Wi-Fi network. */
+    val checkOnWifi: Boolean = true,
     val wifiOnly: Boolean = true,
     /** Keep the downloaded APK after a failed/old install so adb can still use it. */
     val keepApk: Boolean = true,

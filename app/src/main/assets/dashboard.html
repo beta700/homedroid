@@ -7661,6 +7661,8 @@ async function renderUpdate(refresh = false) {
         </div>
         ${chk('notify', 'Notify me when an update is available', prefs.notify)}
         ${chk('sound', 'Play a sound with the notification', prefs.sound)}
+        ${chk('checkOnStart', 'Check when the app or server starts', prefs.checkOnStart)}
+        ${chk('checkOnWifi', 'Check when the phone joins Wi-Fi', prefs.checkOnWifi)}
         ${chk('autoDownload', 'Download updates automatically', prefs.autoDownload)}
         ${chk('wifiOnly', 'Only download over Wi-Fi', prefs.wifiOnly)}
         ${chk('autoInstall', 'Install automatically once downloaded (needs silent install)', prefs.autoInstall)}
@@ -7694,6 +7696,8 @@ async function renderUpdate(refresh = false) {
         notify: prefsForm.notify.checked,
         autoDownload: prefsForm.autoDownload.checked,
         autoInstall: prefsForm.autoInstall.checked,
+        checkOnStart: prefsForm.checkOnStart.checked,
+        checkOnWifi: prefsForm.checkOnWifi.checked,
         wifiOnly: prefsForm.wifiOnly.checked,
         keepApk: prefsForm.keepApk.checked,
         sound: prefsForm.sound.checked,

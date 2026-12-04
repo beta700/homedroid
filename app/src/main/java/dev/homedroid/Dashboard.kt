@@ -632,6 +632,8 @@ r.method == "GET" && seg == listOf("backup") -> backup()
             .put("notify", p.notify)
             .put("autoDownload", p.autoDownload)
             .put("autoInstall", p.autoInstall)
+            .put("checkOnStart", p.checkOnStart)
+            .put("checkOnWifi", p.checkOnWifi)
             .put("wifiOnly", p.wifiOnly)
             .put("keepApk", p.keepApk)
             .put("sound", p.sound)
@@ -640,6 +642,7 @@ r.method == "GET" && seg == listOf("backup") -> backup()
                 "recommended",
                 JSONObject().put("channel", r.channel).put("checkEveryHours", r.checkEveryHours)
                     .put("notify", r.notify).put("autoDownload", r.autoDownload).put("autoInstall", r.autoInstall)
+                    .put("checkOnStart", r.checkOnStart).put("checkOnWifi", r.checkOnWifi)
                     .put("wifiOnly", r.wifiOnly).put("keepApk", r.keepApk).put("sound", r.sound),
             )
     }
@@ -658,6 +661,8 @@ r.method == "GET" && seg == listOf("backup") -> backup()
                 notify = body.optBoolean("notify", cur.notify),
                 autoDownload = body.optBoolean("autoDownload", cur.autoDownload),
                 autoInstall = body.optBoolean("autoInstall", cur.autoInstall),
+                checkOnStart = body.optBoolean("checkOnStart", cur.checkOnStart),
+                checkOnWifi = body.optBoolean("checkOnWifi", cur.checkOnWifi),
                 wifiOnly = body.optBoolean("wifiOnly", cur.wifiOnly),
                 keepApk = body.optBoolean("keepApk", cur.keepApk),
                 sound = body.optBoolean("sound", cur.sound),
