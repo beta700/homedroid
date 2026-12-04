@@ -89,6 +89,11 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("autostart", true)
         set(v) = prefs.edit().putBoolean("autostart", v).apply()
 
+    /** Service names the user stopped from the dashboard; the supervisor keeps them stopped. */
+    var servicesStopped: Set<String>
+        get() = prefs.getStringSet("services_stopped", emptySet())!!.toSet()
+        set(v) = prefs.edit().putStringSet("services_stopped", v).apply()
+
     /** How app updates are checked, downloaded and offered. See [UpdatePrefsCore]. */
     var updatePrefs: UpdatePrefs
         get() = UpdatePrefsCore.normalize(

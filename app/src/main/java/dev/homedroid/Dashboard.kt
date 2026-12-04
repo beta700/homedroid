@@ -242,6 +242,8 @@ r.method == "GET" && seg == listOf("backup") -> backup()
             r.method == "POST" && seg.size == 3 && seg[0] == "modules" -> moduleAction(seg[1], seg[2], r)
             r.method == "GET" && seg.size == 3 && seg[0] == "services" && seg[2] == "logs" -> logs(seg[1])
             r.method == "POST" && seg.size == 3 && seg[0] == "services" && seg[2] == "restart" -> restart(seg[1])
+            r.method == "POST" && seg.size == 3 && seg[0] == "services" && seg[2] == "start" -> startService(seg[1])
+            r.method == "POST" && seg.size == 3 && seg[0] == "services" && seg[2] == "stop" -> stopService(seg[1])
             r.method == "POST" && seg == listOf("server", "restart") -> {
                 ServerService.restart(ctx)
                 Response.ok()
@@ -450,6 +452,22 @@ r.method == "GET" && seg == listOf("backup") -> backup()
     private fun restart(name: String): Response {
         val d = daemon(name) ?: return Response.error(404, "$name is not running")
         d.restart()
+        return Response.ok()
+    }
+
+    /** Starts a service the user had stopped; keeps it across server restarts. */
+    private fun startService(name: String): Response {
+        val d = daemon(name) ?: return Response.error(404, "$name is not running")
+        cfg.servicesStopped = cfg.servicesStopped - name
+        d.startNow()
+        return Response.ok()
+    }
+
+    /** Stops a service and remembers it, so the supervisor does not bring it back. */
+    private fun stopService(name: String): Response {
+        val d = daemon(name) ?: return Response.error(404, "$name is not running")
+        cfg.servicesStopped = cfg.servicesStopped + name
+        d.stopNow()
         return Response.ok()
     }
 

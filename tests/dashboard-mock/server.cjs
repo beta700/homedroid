@@ -462,6 +462,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     if (s[0] === 'services' && s.length === 3) {
       if (method === 'GET' && s[2] === 'logs') return send(res, need(F.logs(p, s[1]), 'Service is not running'));
       if (method === 'POST' && s[2] === 'restart') { need(F.daemon(p, s[1]), 'Service is not running'); F.bump(p, s[1], true); return send(res, ok); }
+      if (method === 'POST' && s[2] === 'stop') { need(F.daemon(p, s[1]), 'Service is not running'); p.svc[s[1]] = {...(p.svc[s[1]] || {}), state: 'stopped'}; return send(res, ok); }
+      if (method === 'POST' && s[2] === 'start') { need(F.daemon(p, s[1]), 'Service is not running'); p.svc[s[1]] = {...(p.svc[s[1]] || {}), state: 'running'}; return send(res, ok); }
     }
     // Console pages: databases, documents, domains, logs, DDNS, firewall, MCP, deployment settings and hooks, MacroPads, desktop.
     if (['db', 'docs', 'domains', 'ddns', 'firewall', 'mcp', 'macropads', 'desktop', 'mail', 'repeater'].includes(s[0]) || (s[0] === 'deploys' && s.length >= 3 && ['settings', 'token', 'upload', 'pipeline', 'runs'].includes(s[2]))) {
