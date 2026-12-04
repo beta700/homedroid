@@ -2,8 +2,9 @@ name: Sync upstream
 
 # Keeps this fork current with sudiptacmd/homedroid without dropping the local features.
 #
-# my-main is a protected branch (pull requests required, linear history), so this workflow
-# never pushes to it directly:
+# my-main is a protected branch (pull requests required), so this workflow never pushes to
+# it directly. The sync pull request is merged with a merge commit, which keeps the upstream
+# commits as ancestors so later syncs merge cleanly instead of re-conflicting.
 #   * no upstream change                -> nothing to do
 #   * merge applies cleanly             -> bump the version, open a PR, squash-merge it,
 #                                          tag the merged commit and dispatch release.yml
@@ -219,7 +220,7 @@ jobs:
             {
               echo "Automatic upstream sync merged cleanly."
               echo
-              echo "This pull request contains the upstream commits and the version bump. It is squash-merged automatically; the signed release is built from the tag that points at the squashed commit."
+              echo "This pull request contains the upstream commits and the version bump. It is merge-committed automatically; the signed release is built from the tag that points at the merged commit."
             } > "$RUNNER_TEMP/pr.md"
             title="Upstream sync: ${{ steps.bump.outputs.name || 'no version change' }}"
           fi
@@ -258,7 +259,7 @@ jobs:
           fi
           merged=false
           for i in 1 2 3 4 5 6; do
-            if gh api -X PUT "repos/${repo}/pulls/${pr}/merge" -f merge_method=squash --jq '.merged' >/dev/null 2>"$RUNNER_TEMP/merge-pr.err"; then
+            if gh api -X PUT "repos/${repo}/pulls/${pr}/merge" -f merge_method=merge --jq '.merged' >/dev/null 2>"$RUNNER_TEMP/merge-pr.err"; then
               merged=true
               break
             fi
