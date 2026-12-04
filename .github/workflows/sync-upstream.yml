@@ -12,6 +12,12 @@ name: Sync upstream
 #
 # Note: tags pushed with GITHUB_TOKEN do not start other workflows, so release.yml is
 # dispatched explicitly. release.yml still runs govulncheck before publishing.
+#
+# Opening the pull request needs a token that may create PRs: the default GITHUB_TOKEN is
+# rejected with "Resource not accessible by integration (createPullRequest)" on this
+# repository, so the steps that open and merge the PR use the SYNC_TOKEN secret (falling
+# back to GITHUB_TOKEN). Set it with:
+#   gh secret set SYNC_TOKEN -R <owner>/<repo> -b <a token with repo/pull-request write>
 
 on:
   schedule:
@@ -180,7 +186,7 @@ jobs:
       - name: Open pull request
         if: (steps.merge.outputs.result == 'conflict') || ((steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.state.outputs.ahead != '0')
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
           set -uo pipefail
           if ! git push --force origin "HEAD:refs/heads/${SYNC_BRANCH}" 2>"$RUNNER_TEMP/push.err"; then
@@ -226,7 +232,7 @@ jobs:
       - name: Merge clean sync
         if: (steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.state.outputs.ahead != '0'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
           set -uo pipefail
           pr=$(gh pr list --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" --state open --json number --jq '.[0].number // empty')
@@ -252,7 +258,7 @@ jobs:
       - name: Tag and start release
         if: steps.bump.outputs.tag != '' && (steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date')
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
           set -euo pipefail
           sha=""
