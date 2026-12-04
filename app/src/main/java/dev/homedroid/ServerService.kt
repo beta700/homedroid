@@ -165,6 +165,11 @@ class ServerService : Service() {
         scheduler.scheduleWithFixedDelay({ runCatching { DeployOps(this, Paths(this)).refreshBalancer() } }, 1, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Home-screen widgets, if any are placed. A failure must not cancel the schedule.
         scheduler.scheduleWithFixedDelay({ runCatching { StatusWidget.refresh(this) } }, 5, 60, TimeUnit.SECONDS)
+        // Keep AdGuard Home's named clients in step with the tailnet devices.
+        scheduler.scheduleWithFixedDelay(
+            { runCatching { AdGuardClients.sync(Paths(this), Config(this)) } },
+            20, 60, TimeUnit.SECONDS,
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
