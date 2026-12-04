@@ -415,7 +415,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       }
     }
     if (method === 'GET') {
-      const views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson, tailscale: F.tailscaleJson};
+      const views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson, 'update/prefs': F.updatePrefsJson, tailscale: F.tailscaleJson};
       if (views[action]) { if (action === 'update' && url.searchParams.has('refresh')) p.update.checkedAt = Math.floor(Date.now() / 1000); return send(res, views[action](p)); }
     }
     if (method === 'POST' && action === 'settings') return saveSettings(p, b, req, res);
@@ -512,6 +512,15 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       }
       if (method === 'DELETE' && s[1] === 'devices' && s.length === 3) { p.wol = p.wol.filter(x => x.id !== s[2]); return send(res, ok); }
       if (method === 'POST' && s[1] === 'wake') { if (b.id) need(p.wol.find(x => x.id === b.id)); return send(res, {sent: ['192.168.1.255']}); }
+    }
+    if (s[0] === 'update' && s[1] === 'prefs' && method === 'POST') {
+      if (b.reset) { p.updatePrefs = undefined; return send(res, F.updatePrefsJson(p)); }
+      const d = F.updatePrefsJson(p);
+      Object.assign(d, b || {});
+      delete d.intervals;
+      delete d.recommended;
+      p.updatePrefs = d;
+      return send(res, F.updatePrefsJson(p));
     }
     if (s[0] === 'update' && method === 'POST' && ['install', 'upload'].includes(s[1])) {
       if (['downloading', 'installing'].includes(p.update.state)) fail(409, 'An update is already running');

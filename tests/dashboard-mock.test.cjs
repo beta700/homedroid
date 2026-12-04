@@ -157,6 +157,24 @@ test('app updater lists every release and installs a chosen older one', async t 
   assert.equal((await f.request('update')).data.available, true);
   assert.equal((await f.request('update/install?version=1.2.3', 'POST')).status, 404);
 });
+test('update preferences round-trip with recommended defaults', async t => {
+  const f = await fixture(t);
+  const d = (await f.request('update/prefs')).data;
+  assert.equal(d.channel, 'stable');
+  assert.equal(d.checkEveryHours, 6);
+  assert.equal(d.notify, true);
+  assert.equal(d.autoDownload, false);
+  assert.equal(d.wifiOnly, true);
+  assert.deepEqual(d.intervals, [0, 1, 3, 6, 12, 24]);
+  const saved = (await f.request('update/prefs', 'POST', {autoDownload: true, channel: 'beta', checkEveryHours: 3})).data;
+  assert.equal(saved.autoDownload, true);
+  assert.equal(saved.channel, 'beta');
+  assert.equal(saved.checkEveryHours, 3);
+  assert.equal(saved.wifiOnly, true);
+  const reset = (await f.request('update/prefs', 'POST', {reset: true})).data;
+  assert.equal(reset.channel, 'stable');
+  assert.equal(reset.autoDownload, false);
+});
 test('module check-updates and update-all update only eligible outdated apps sequentially', async t => {
   const f = await fixture(t);
   const before = (await f.request('modules')).data;

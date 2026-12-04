@@ -10,6 +10,8 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
@@ -73,16 +75,54 @@ object Updater {
     private fun check(ctx: Context) {
         checkedAt = System.currentTimeMillis()
         try {
+            val prefs = Config(ctx).updatePrefs
             // Not /releases/latest: GitHub leaves pre-releases out of it, and every beta is one.
             val conn = open("https://api.github.com/repos/$REPO/releases?per_page=30", ctx)
-            val all = releases(JSONArray(conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }), abi(ctx))
+            val raw = releases(JSONArray(conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }), abi(ctx))
+            val all = keepChannel(raw, prefs)
             if (all.length() == 0) throw IOException("no release with an APK yet")
             catalog = all
             latest = all.getJSONObject(0)
             checkError = null
+            afterCheck(ctx, prefs)
         } catch (e: Exception) {
             checkError = "Couldn't check GitHub for updates: ${e.message ?: e.javaClass.simpleName}"
         }
+    }
+
+    /** Drops releases the chosen channel should not offer. */
+    private fun keepChannel(all: JSONArray, prefs: UpdatePrefs): JSONArray {
+        val out = JSONArray()
+        for (i in 0 until all.length()) {
+            val r = all.getJSONObject(i)
+            if (UpdatePrefsCore.accepts(prefs, r.optBoolean("prerelease"))) out.put(r)
+        }
+        return out
+    }
+
+    /** Tells the phone about a newer build, and starts the download when the user asked for it. */
+    private fun afterCheck(ctx: Context, prefs: UpdatePrefs) {
+        val l = latest ?: return
+        val version = l.optString("version")
+        if (!newer(version, installed(ctx).versionName ?: "")) return
+        if (prefs.notify) {
+            UpdateNotifications.notifyAvailable(ctx, version, l.optString("notes"), l.optLong("size"), prefs.sound)
+        }
+        if (UpdatePrefsCore.mayDownload(prefs, onWifi(ctx))) installVersion(ctx, version)
+    }
+
+    /** Checks in the background when the interval elapsed; called from the server scheduler. */
+    fun maybeCheckAsync(ctx: Context, force: Boolean = false) {
+        val prefs = Config(ctx).updatePrefs
+        if (!force && !UpdatePrefsCore.dueForCheck(prefs, checkedAt, System.currentTimeMillis())) return
+        if (busy) return
+        Thread({ if (!busy) check(ctx) }, "updater-check").apply { isDaemon = true; start() }
+    }
+
+    private fun onWifi(ctx: Context): Boolean {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return false
+        val net = cm.activeNetwork ?: return false
+        return cm.getNetworkCapabilities(net)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
     }
 
     private fun abi(ctx: Context) = when (Oci.archFor(Paths(ctx).libDir)) {
@@ -159,6 +199,8 @@ object Updater {
     private fun download(ctx: Context, url: String, apk: File) {
         val conn = open(url, ctx)
         total = conn.contentLengthLong.coerceAtLeast(0)
+        var lastNotified = 0L
+        UpdateNotifications.progress(ctx, 0, total)
         conn.inputStream.use { input ->
             apk.outputStream().use { out ->
                 val buf = ByteArray(1 shl 16)
@@ -167,9 +209,15 @@ object Updater {
                     if (n < 0) break
                     out.write(buf, 0, n)
                     done += n
+                    // Don't post on every 64 KB chunk.
+                    if (done - lastNotified >= 512 * 1024 || (total > 0 && done >= total)) {
+                        lastNotified = done
+                        UpdateNotifications.progress(ctx, done, total)
+                    }
                 }
             }
         }
+        UpdateNotifications.progress(ctx, done, total)
     }
 
     /** Installs an APK uploaded from the browser (an older one is a downgrade). */
@@ -243,6 +291,7 @@ object Updater {
             )
             session.commit(done.intentSender)
         }
+        UpdateNotifications.clearProgress(ctx)
         apk.delete()
     }
 
@@ -334,8 +383,8 @@ object Updater {
                 NOTIFICATION_ID,
                 Notification.Builder(ctx, CHANNEL)
                     .setSmallIcon(R.drawable.ic_stat)
-                    .setContentTitle("Homedroid update ready")
-                    .setContentText("Tap to install it")
+                    .setContentTitle(ctx.getString(R.string.update_ready_title))
+                    .setContentText(ctx.getString(R.string.update_ready_text))
                     .setContentIntent(tap)
                     .setAutoCancel(true)
                     .build(),

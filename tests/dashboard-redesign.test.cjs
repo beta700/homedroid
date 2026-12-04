@@ -28,6 +28,14 @@ test('app updater flags older versions as downgrades', () => {
   assert.equal(context.verNewer('0.9.3', '0.9.5'), false);
   assert.equal(context.verNewer('0.9.3', '0.9.3'), false);
 });
+test('the update card offers the full update settings form', () => {
+  assert.match(script, /id="updatePrefsForm"/);
+  assert.match(script, /api\('update\/prefs'/);
+  assert.match(script, /id="updPrefsReset"/);
+  for (const field of ['channel', 'checkEveryHours', 'notify', 'autoDownload', 'wifiOnly', 'autoInstall', 'keepApk', 'sound']) {
+    assert.ok(script.includes(`'${field}'`) || script.includes(`name="${field}"`), field);
+  }
+});
 test('installing a chosen older version confirms the downgrade first', async () => {
   const start = script.indexOf('  async updInstallVersion()');
   const method = script.slice(start, script.indexOf('\n  updUpload:', start));

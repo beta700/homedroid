@@ -341,4 +341,13 @@
     <string name="apps_mosquitto_description">MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.</string>
     <string name="apps_mosquitto_resource_note">Memory use grows with connected devices and queued messages.</string>
     <string name="apps_connection_details">Port %1$d\nUsername %2$s\nDefault password %3$s</string>
+    <string name="update_notif_channel">App updates</string>
+    <string name="update_notif_channel_silent">App updates (silent)</string>
+    <string name="update_available_title">Homedroid %1$s is available</string>
+    <string name="update_available_text">Tap Download to get %1$s (%2$s). Settings, apps and data are kept.</string>
+    <string name="update_download_action">Download</string>
+    <string name="update_downloading_title">Downloading the Homedroid update</string>
+    <string name="update_progress">%1$s of %2$s</string>
+    <string name="update_ready_title">Homedroid update ready</string>
+    <string name="update_ready_text">Tap to install it</string>
 </resources>

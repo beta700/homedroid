@@ -170,6 +170,11 @@ class ServerService : Service() {
             { runCatching { AdGuardClients.sync(Paths(this), Config(this)) } },
             20, 60, TimeUnit.SECONDS,
         )
+        // Notice new releases even when nobody has the dashboard open; the pref picks the interval.
+        scheduler.scheduleWithFixedDelay(
+            { runCatching { Updater.maybeCheckAsync(this) } },
+            90, 30, TimeUnit.MINUTES,
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

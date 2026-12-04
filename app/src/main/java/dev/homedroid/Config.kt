@@ -89,6 +89,31 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("autostart", true)
         set(v) = prefs.edit().putBoolean("autostart", v).apply()
 
+    /** How app updates are checked, downloaded and offered. See [UpdatePrefsCore]. */
+    var updatePrefs: UpdatePrefs
+        get() = UpdatePrefsCore.normalize(
+            UpdatePrefs(
+                channel = prefs.getString("update_channel", UpdatePrefs.CHANNEL_STABLE)!!,
+                checkEveryHours = prefs.getInt("update_every_hours", 6),
+                notify = prefs.getBoolean("update_notify", true),
+                autoDownload = prefs.getBoolean("update_auto_download", false),
+                autoInstall = prefs.getBoolean("update_auto_install", false),
+                wifiOnly = prefs.getBoolean("update_wifi_only", true),
+                keepApk = prefs.getBoolean("update_keep_apk", true),
+                sound = prefs.getBoolean("update_sound", true),
+            ),
+        )
+        set(v) = prefs.edit()
+            .putString("update_channel", v.channel)
+            .putInt("update_every_hours", v.checkEveryHours)
+            .putBoolean("update_notify", v.notify)
+            .putBoolean("update_auto_download", v.autoDownload)
+            .putBoolean("update_auto_install", v.autoInstall)
+            .putBoolean("update_wifi_only", v.wifiOnly)
+            .putBoolean("update_keep_apk", v.keepApk)
+            .putBoolean("update_sound", v.sound)
+            .apply()
+
     var sshEnabled: Boolean
         get() = prefs.getBoolean("ssh", true)
         set(v) = prefs.edit().putBoolean("ssh", v).apply()
