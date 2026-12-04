@@ -23,6 +23,21 @@ object UpdateNotifications {
     const val ID_PROGRESS = 4
     const val ACTION_DOWNLOAD = "dev.homedroid.action.UPDATE_DOWNLOAD"
     const val ACTION_DISMISS = "dev.homedroid.action.UPDATE_DISMISS"
+    const val ACTION_INSTALL = "dev.homedroid.action.UPDATE_INSTALL"
+
+    /** The download finished and the user asked to install it themselves (download-only mode). */
+    fun notifyReady(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        ensureChannels(ctx)
+        val b = Notification.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(ctx.getString(R.string.update_ready_title))
+            .setContentText(ctx.getString(R.string.update_ready_text))
+            .setContentIntent(open(ctx))
+            .addAction(action(ctx, R.string.update_install_action, ACTION_INSTALL, 2))
+            .setAutoCancel(true)
+        nm.notify(ID_PROGRESS, b.build())
+    }
 
     fun notifyAvailable(ctx: Context, version: String, notes: String, size: Long, sound: Boolean) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -105,6 +120,7 @@ class UpdateActionReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
             UpdateNotifications.ACTION_DOWNLOAD -> Updater.installLatest(ctx)
+            UpdateNotifications.ACTION_INSTALL -> Updater.applyDownloaded(ctx)
             UpdateNotifications.ACTION_DISMISS -> UpdateNotifications.clear(ctx)
         }
     }

@@ -346,6 +346,7 @@
     <string name="update_available_title">Homedroid %1$s is available</string>
     <string name="update_available_text">Tap Download to get %1$s (%2$s). Settings, apps and data are kept.</string>
     <string name="update_download_action">Download</string>
+    <string name="update_install_action">Install</string>
     <string name="update_downloading_title">Downloading the Homedroid update</string>
     <string name="update_progress">%1$s of %2$s</string>
     <string name="update_ready_title">Homedroid update ready</string>
