@@ -84,7 +84,13 @@ class Tailscale(private val p: Paths, private val c: Config) {
         if (state().optString("BackendState") != "Running") return null
         val port = c.dashboardPort.toString()
         val (rc, out) = when (c.tailscaleServe) {
-            "tailnet" -> { cli(listOf("funnel", "reset"), 15); cli(listOf("serve", "--bg", "--yes", port), 20) }
+            "tailnet" -> {
+                cli(listOf("funnel", "reset"), 15)
+                val served = cli(listOf("serve", "--bg", "--yes", port), 20)
+                // DNS-over-HTTPS on the same name, for phones that set a DoH profile.
+                if (c.tailscaleDoh) cli(listOf("serve", "--bg", "--yes", "--set-path=${DohCore.PATH}", "http://127.0.0.1:${Doh.PORT}"), 20)
+                served
+            }
             "funnel" -> cli(listOf("funnel", "--bg", "--yes", port), 20)
             else -> { cli(listOf("serve", "reset"), 15); return null }
         }
@@ -128,6 +134,7 @@ class Tailscale(private val p: Paths, private val c: Config) {
             .put("peersOnline", online)
             .put("version", s.optString("Version"))
         if (dns.isNotEmpty() && c.tailscaleServe != "off" && s.optString("BackendState") == "Running") o.put("serveUrl", "https://$dns")
+        if (dns.isNotEmpty() && c.tailscaleServe == "tailnet" && c.tailscaleDoh) o.put("dohUrl", "https://$dns${DohCore.PATH}")
         s.optJSONArray("Health")?.let { o.put("health", it) }
         return o
     }
