@@ -167,6 +167,11 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("tailscale_proxy", false)
         set(v) = prefs.edit().putBoolean("tailscale_proxy", v).apply()
 
+    /** Also publish DNS-over-HTTPS on the tailnet name (through Tailscale Serve). */
+    var tailscaleDoh: Boolean
+        get() = prefs.getBoolean("tailscale_doh", false)
+        set(v) = prefs.edit().putBoolean("tailscale_doh", v).apply()
+
     /** Host folder for an app's bulk data, or null to keep it inside Alpine. */
     fun storageDir(app: AppDef): String? = prefs.getString("storage.${app.storageKey}", null)
 

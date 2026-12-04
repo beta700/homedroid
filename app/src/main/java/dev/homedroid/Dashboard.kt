@@ -39,9 +39,13 @@ class Dashboard(private val ctx: Context) {
     private val ddns = Ddns(ctx)
     private val uiPrefs = UiPrefs(java.io.File(paths.root, "ui-prefs.json"))
     private val directShare = DirectShare()
+    // DNS-over-HTTPS bound to loopback only: Tailscale Serve is the only way in, with its
+    // .ts.net certificate terminating TLS in front of it.
+    private val doh = Http(Doh.PORT, threads = 4, bindAddress = java.net.InetAddress.getLoopbackAddress(), handler = Doh::route)
 
     fun start() {
         http.start()
+        runCatching { doh.start() }
         phoneInstance = this
         ai.start()
         solver.start()
@@ -68,6 +72,7 @@ class Dashboard(private val ctx: Context) {
         cluster.stop()
         DesktopLink.closeIfInitialized()
         http.stop()
+        doh.stop()
     }
 
     private fun handle(r: Request): Response {
@@ -715,6 +720,8 @@ r.method == "GET" && seg == listOf("backup") -> backup()
         .put("tags", cfg.tailscaleTags)
         .put("serve", cfg.tailscaleServe)
         .put("proxy", cfg.tailscaleProxy)
+        .put("doh", cfg.tailscaleDoh)
+        .put("dohPath", DohCore.PATH)
         .put("proxyPort", Tailscale.PROXY_PORT)
         .put("status", if (cfg.tailscaleEnabled) tailscale.status() else JSONObject().put("state", "Stopped"))
 
@@ -758,6 +765,7 @@ r.method == "GET" && seg == listOf("backup") -> backup()
         cfg.tailscaleServe = serve
         if (body.has("exitNode")) cfg.tailscaleExitNode = body.optBoolean("exitNode")
         if (body.has("proxy")) cfg.tailscaleProxy = body.optBoolean("proxy")
+        if (body.has("doh")) cfg.tailscaleDoh = body.optBoolean("doh")
         // An empty key keeps the saved one; "clearAuthKey" forgets it.
         body.optString("authKey").trim().takeIf { it.isNotEmpty() }?.let { cfg.tailscaleAuthKey = it }
         if (body.optBoolean("clearAuthKey")) cfg.tailscaleAuthKey = ""

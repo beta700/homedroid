@@ -2547,6 +2547,7 @@ function tailscaleInfo(t) {
     if (st.dnsName) chips.push(`<span class="chip mono" title="MagicDNS name">${esc(st.dnsName)}</span>`);
     chips.push(`<span class="chip">${st.peersOnline} of ${st.peers} device${st.peers === 1 ? '' : 's'} online</span>`);
     if (st.serveUrl) chips.push(`<a class="chip" href="${esc(st.serveUrl)}" target="_blank" rel="noopener">${icon('external')}${t.serve === 'funnel' ? 'Public' : 'Tailnet'} HTTPS</a>`);
+    if (st.dohUrl) chips.push(`<a class="chip" href="${esc(st.dohUrl)}" target="_blank" rel="noopener">${icon('external')}DNS over HTTPS</a>`);
     if (t.exitNode) chips.push(`<span class="chip">Exit node</span>`);
   }
   if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
@@ -2567,6 +2568,7 @@ function tailscaleDialog(turnOn) {
         <option value="tailnet">Tailnet only (Tailscale Serve)</option>
         <option value="funnel">Public internet (Tailscale Funnel)</option></select>
         <span class="hint" style="font-weight:400">Gives the dashboard an https://…ts.net address. Funnel makes it reachable by anyone who knows the address; the password still protects it.</span></label>
+      <label class="check"><input type="checkbox" name="doh"><span>Serve DNS over HTTPS (DoH) on the same name<br><span class="hint">Publishes <span class="mono">https://&lt;name&gt;.ts.net/dns-query</span> for tailnet devices only. Turn on <b>HTTPS Certificates</b> in the Tailscale DNS page first.</span></span></label>
       <label class="check"><input type="checkbox" name="exitNode"><span>Offer this phone as an exit node<br><span class="hint">Your other devices can send their internet traffic through the phone. Approve it in the admin console.</span></span></label>
       <label class="field">Subnet routes (optional)<input name="routes" placeholder="192.168.1.0/24" spellcheck="false" autocomplete="off">
         <span class="hint" style="font-weight:400">Lets tailnet devices reach other machines on the phone's network. Comma-separated; approve them in the admin console.</span></label>
@@ -2580,13 +2582,13 @@ function tailscaleDialog(turnOn) {
     </div>`;
   const f = form.elements;
   f.hostname.value = t.hostname; f.serve.value = t.serve; f.exitNode.checked = t.exitNode;
-  f.routes.value = t.routes.replaceAll(',', ', '); f.tags.value = t.tags; f.proxy.checked = t.proxy;
+  f.routes.value = t.routes.replaceAll(',', ', '); f.tags.value = t.tags; f.proxy.checked = t.proxy; f.doh.checked = t.doh;
   const host = () => $('[data-host]', form).textContent = f.hostname.value || 'homedroid';
   f.hostname.oninput = host; host();
   return new Promise(resolve => {
     dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : {
       hostname: f.hostname.value.trim(), authKey: f.authKey.value.trim(), clearAuthKey: !!f.clearAuthKey?.checked,
-      serve: f.serve.value, exitNode: f.exitNode.checked, routes: f.routes.value, tags: f.tags.value, proxy: f.proxy.checked,
+      serve: f.serve.value, exitNode: f.exitNode.checked, routes: f.routes.value, tags: f.tags.value, proxy: f.proxy.checked, doh: f.doh.checked,
     });
     dlg.returnValue = '';
     dlg.showModal();
