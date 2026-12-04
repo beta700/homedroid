@@ -1,9 +1,14 @@
 name: Sync upstream
 
-# Keeps this fork current with sudiptacmd/homedroid without dropping the local features:
-# a clean merge lands on my-main and, when app code changed, a new signed release is built.
-# A real conflict is pushed to auto/upstream-sync and opened as a PR so it can be resolved
-# in the browser instead of silently overwriting local work.
+# Keeps this fork current with sudiptacmd/homedroid without dropping the local features.
+#
+# my-main is a protected branch (pull requests required, linear history), so this workflow
+# never pushes to it directly:
+#   * no upstream change                -> nothing to do
+#   * merge applies cleanly             -> bump the version, open a PR, squash-merge it,
+#                                          tag the merged commit and dispatch release.yml
+#   * real conflict                     -> push the upstream commit and open a PR that can be
+#                                          resolved in the browser; local work is never overwritten
 #
 # Note: tags pushed with GITHUB_TOKEN do not start other workflows, so release.yml is
 # dispatched explicitly. release.yml still runs govulncheck before publishing.
@@ -12,6 +17,9 @@ on:
   schedule:
     - cron: "17 3 * * *" # daily, 03:17 UTC
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/sync-upstream.yml
 
 permissions:
   contents: write
@@ -26,6 +34,7 @@ concurrency:
 env:
   UPSTREAM_REPO: sudiptacmd/homedroid
   TARGET_BRANCH: my-main
+  SYNC_BRANCH: auto/upstream-sync
 
 jobs:
   sync:
@@ -38,7 +47,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Merge upstream
+      - name: Prepare merge
         id: merge
         run: |
           set -uo pipefail
@@ -52,42 +61,46 @@ jobs:
             echo "pre_code=$pre_code"
             echo "pre_name=$pre_name"
           } >> "$GITHUB_OUTPUT"
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "::notice title=sync::installed ${pre_name} (${pre_code})"
 
+          result=failed
           git remote add upstream "https://github.com/${UPSTREAM_REPO}.git"
-          git fetch --no-tags --force upstream main
 
-          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
-            echo "result=up-to-date" >> "$GITHUB_OUTPUT"
-            exit 0
+          if ! git fetch --no-tags --force upstream main; then
+            echo "::error title=sync-fetch::could not fetch ${UPSTREAM_REPO}"
+          elif git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            result=up-to-date
+            git switch -c "${SYNC_BRANCH}"
+          else
+            git switch -c "${SYNC_BRANCH}"
+            if git merge --no-ff --no-edit -m "merge: upstream main into ${TARGET_BRANCH}" FETCH_HEAD; then
+              result=clean
+            else
+              conflicts=$(git diff --name-only --diff-filter=U || true)
+              other=$(printf '%s\n' "$conflicts" | grep -vx 'version.properties' || true)
+              if [ -n "$other" ]; then
+                printf '%s\n' "$other" > "$RUNNER_TEMP/conflicts.txt"
+                git merge --abort || true
+                # Head = the upstream commit, so the PR shows exactly what conflicts.
+                git switch -C "${SYNC_BRANCH}" FETCH_HEAD
+                result=conflict
+              elif [ -n "$conflicts" ]; then
+                # Only version.properties conflicted; the release step rewrites it anyway.
+                git checkout --theirs -- version.properties 2>/dev/null || git checkout --ours -- version.properties
+                git add version.properties
+                git commit --no-edit
+                result=clean
+              else
+                git merge --abort || true
+                git merge --no-ff --no-edit FETCH_HEAD > "$RUNNER_TEMP/merge.log" 2>&1 || true
+                result=failed
+              fi
+            fi
           fi
 
-          if git merge --no-ff --no-edit -m "merge: upstream main into ${TARGET_BRANCH}" FETCH_HEAD; then
-            echo "result=clean" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          conflicts=$(git diff --name-only --diff-filter=U || true)
-          other=$(printf '%s\n' "$conflicts" | grep -vx 'version.properties' || true)
-          if [ -n "$other" ]; then
-            printf '%s\n' "$other" > "$RUNNER_TEMP/conflicts.txt"
-            git merge --abort || true
-            echo "result=conflict" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [ -z "$conflicts" ]; then
-            # The merge failed for another reason (e.g. unrelated histories); keep the log.
-            git merge --abort || true
-            git merge --no-ff --no-edit FETCH_HEAD > "$RUNNER_TEMP/merge.log" 2>&1 || true
-            echo "result=failed" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Both sides bump version.properties on almost every sync; the release step rewrites it.
-          git checkout --theirs -- version.properties 2>/dev/null || git checkout --ours -- version.properties
-          git add version.properties
-          git commit --no-edit
-          echo "result=clean" >> "$GITHUB_OUTPUT"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "::notice title=sync::result=${result}"
 
       - name: Plan release
         id: plan
@@ -95,12 +108,13 @@ jobs:
         run: |
           set -uo pipefail
           last=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)
+          needs=true
           if [ -n "$last" ] && git diff --quiet "$last" HEAD -- app/src/main native app/build.gradle.kts; then
-            echo "needs=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "needs=true" >> "$GITHUB_OUTPUT"
+            needs=false
           fi
+          echo "needs=$needs" >> "$GITHUB_OUTPUT"
           echo "last=${last:-none}" >> "$GITHUB_OUTPUT"
+          echo "::notice title=release::last=${last:-none} needs=$needs"
 
       - name: Bump version and tag
         id: bump
@@ -116,7 +130,7 @@ jobs:
             local IFS=.
             local -a A=($a) B=($b)
             local n=${#A[@]}
-            [ ${#B[@]} -gt "$n" ] && n=${#B[@]}
+            if [ ${#B[@]} -gt "$n" ]; then n=${#B[@]}; fi
             for ((i = 0; i < n; i++)); do
               x=${A[i]:-0}; y=${B[i]:-0}
               if ((x > y)); then echo "$1"; return; fi
@@ -139,7 +153,7 @@ jobs:
           fi
 
           # versionCode is numeric: take the larger side and add one.
-          if ((code > merged_code)); then newcode=$((code + 1)); else newcode=$((merged_code + 1)); fi
+          if [ "$code" -gt "$merged_code" ]; then newcode=$((code + 1)); else newcode=$((merged_code + 1)); fi
 
           # Never reuse an existing tag.
           while git rev-parse -q --verify "refs/tags/v${next}" >/dev/null; do
@@ -150,61 +164,121 @@ jobs:
           printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$newcode" "$next" > version.properties
           git add version.properties
           git commit -m "chore: release ${next} (${newcode})"
-          git tag -a "v${next}" -m "Homedroid ${next}"
           echo "tag=v${next}" >> "$GITHUB_OUTPUT"
           echo "name=${next}" >> "$GITHUB_OUTPUT"
+          echo "::notice title=release::next=${next} (${newcode})"
 
-      - name: Push my-main
-        if: steps.merge.outputs.result == 'clean' || steps.bump.outputs.tag != ''
+      - name: Branch state
+        id: state
+        if: steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date'
         run: |
-          set -euo pipefail
-          git push origin "HEAD:${TARGET_BRANCH}"
+          set -uo pipefail
+          ahead=$(git rev-list --count "origin/${TARGET_BRANCH}..HEAD")
+          echo "ahead=$ahead" >> "$GITHUB_OUTPUT"
+          echo "::notice title=sync::branch ${SYNC_BRANCH} is ${ahead} commit(s) ahead of ${TARGET_BRANCH}"
 
-      - name: Publish release
-        if: steps.bump.outputs.tag != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          git push origin "${{ steps.bump.outputs.tag }}"
-          gh workflow run release.yml --ref "${TARGET_BRANCH}" -f tag="${{ steps.bump.outputs.tag }}"
-
-      - name: Open conflict pull request
-        if: steps.merge.outputs.result == 'conflict'
+      - name: Open pull request
+        if: (steps.merge.outputs.result == 'conflict') || ((steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.state.outputs.ahead != '0')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
-          git push --force origin "FETCH_HEAD:refs/heads/auto/upstream-sync"
+          if ! git push --force origin "HEAD:refs/heads/${SYNC_BRANCH}" 2>"$RUNNER_TEMP/push.err"; then
+            echo "::error title=sync-push::$(tr '\n' ' ' < "$RUNNER_TEMP/push.err" | cut -c1-800)"
+            exit 1
+          fi
           gh label create upstream-sync --color ededed --description "Automatic upstream sync" >/dev/null 2>&1 || true
-          existing=$(gh pr list --base "${TARGET_BRANCH}" --head auto/upstream-sync --state open --json number --jq '.[0].number // empty')
+          existing=$(gh pr list --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" --state open --json number --jq '.[0].number // empty' 2>/dev/null || true)
           if [ -n "$existing" ]; then
-            echo "Updated the existing pull request #$existing with the newest upstream commit."
+            echo "::notice title=sync-pr::updated existing pull request #${existing}"
             exit 0
           fi
-          {
-            echo "The scheduled upstream sync could not merge automatically: the files below changed on both sides."
-            echo
-            echo "Conflicting files:"
-            sed 's/^/- /' "$RUNNER_TEMP/conflicts.txt"
-            echo
-            echo "Resolve the conflicts in this pull request (GitHub's web editor handles simple ones), then merge it into ${TARGET_BRANCH}. The next sync run publishes a release if app code changed."
-          } > "$RUNNER_TEMP/pr.md"
-          gh pr create --base "${TARGET_BRANCH}" --head auto/upstream-sync \
-            --title "Upstream sync: resolve conflicts" \
-            --body-file "$RUNNER_TEMP/pr.md" --label upstream-sync
+          if [ "${{ steps.merge.outputs.result }}" = "conflict" ]; then
+            {
+              echo "The upstream sync hit conflicts: the files below changed on both sides."
+              echo
+              echo "Conflicting files:"
+              sed 's/^/- /' "$RUNNER_TEMP/conflicts.txt"
+              echo
+              echo "Resolve them in this pull request, then merge it into ${TARGET_BRANCH}. Local changes are kept; nothing was overwritten."
+            } > "$RUNNER_TEMP/pr.md"
+            title="Upstream sync: resolve conflicts"
+          else
+            {
+              echo "Automatic upstream sync merged cleanly."
+              echo
+              echo "This pull request contains the upstream commits and the version bump. It is squash-merged automatically; the signed release is built from the tag that points at the squashed commit."
+            } > "$RUNNER_TEMP/pr.md"
+            title="Upstream sync: ${{ steps.bump.outputs.name || 'no version change' }}"
+          fi
+          if ! gh pr create --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" \
+            --title "$title" --body-file "$RUNNER_TEMP/pr.md" --label upstream-sync 2>"$RUNNER_TEMP/pr.err"; then
+            num=$(gh pr list --head "${SYNC_BRANCH}" --state all --json number --jq '.[0].number // empty' 2>/dev/null || true)
+            if [ -n "$num" ] && gh pr reopen "$num" >/dev/null 2>&1; then
+              echo "::notice title=sync-pr::reopened pull request #${num}"
+              exit 0
+            fi
+            echo "::error title=sync-pr::$(tr '\n' ' ' < "$RUNNER_TEMP/pr.err" | cut -c1-800)"
+            exit 1
+          fi
+          echo "::notice title=sync-pr::opened"
+
+      - name: Merge clean sync
+        if: (steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date') && steps.state.outputs.ahead != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          pr=$(gh pr list --base "${TARGET_BRANCH}" --head "${SYNC_BRANCH}" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            echo "::error title=sync-merge::no open pull request for ${SYNC_BRANCH}"
+            exit 1
+          fi
+          merged=false
+          for i in 1 2 3 4 5 6; do
+            if gh pr merge "$pr" --squash --delete-branch 2>"$RUNNER_TEMP/merge-pr.err"; then
+              merged=true
+              break
+            fi
+            echo "merge attempt ${i} failed, retrying"
+            sleep 6
+          done
+          if [ "$merged" != "true" ]; then
+            echo "::error title=sync-merge::$(tr '\n' ' ' < "$RUNNER_TEMP/merge-pr.err" | cut -c1-800)"
+            exit 1
+          fi
+          echo "::notice title=sync-merge::merged pull request #${pr}"
+
+      - name: Tag and start release
+        if: steps.bump.outputs.tag != '' && (steps.merge.outputs.result == 'clean' || steps.merge.outputs.result == 'up-to-date')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sha=""
+          for i in 1 2 3 4 5 6; do
+            git fetch --no-tags origin "${TARGET_BRANCH}"
+            sha=$(git rev-parse "origin/${TARGET_BRANCH}")
+            if [ "$sha" != "${{ steps.merge.outputs.base_sha }}" ]; then break; fi
+            echo "waiting for the squash merge to land on ${TARGET_BRANCH} (attempt ${i})"
+            sleep 5
+          done
+          if [ "$sha" = "${{ steps.merge.outputs.base_sha }}" ]; then
+            echo "::error title=release::${TARGET_BRANCH} did not move after the merge"
+            exit 1
+          fi
+          git tag -a "${{ steps.bump.outputs.tag }}" -m "Homedroid ${{ steps.bump.outputs.name }}" "$sha"
+          git push origin "${{ steps.bump.outputs.tag }}"
+          gh workflow run release.yml --ref "${TARGET_BRANCH}" -f tag="${{ steps.bump.outputs.tag }}"
+          echo "::notice title=release::dispatched ${{ steps.bump.outputs.tag }} at ${sha}"
 
       - name: Report unexpected failure
         if: steps.merge.outputs.result == 'failed'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
-          gh label create upstream-sync --color ededed --description "Automatic upstream sync" >/dev/null 2>&1 || true
-          existing=$(gh issue list --label upstream-sync --state open --search "Upstream sync failed in:title" --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body-file "$RUNNER_TEMP/merge.log" || true
+          if [ -f "$RUNNER_TEMP/merge.log" ]; then
+            echo "::error title=sync-merge::$(tr '\n' ' ' < "$RUNNER_TEMP/merge.log" | cut -c1-1200)"
           else
-            gh issue create --title "Upstream sync failed" --body-file "$RUNNER_TEMP/merge.log" --label upstream-sync
+            echo "::error title=sync-merge::upstream fetch or merge failed without conflicts"
           fi
           exit 1
