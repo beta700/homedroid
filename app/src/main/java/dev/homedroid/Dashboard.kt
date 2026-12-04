@@ -216,6 +216,8 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "check-updates") -> checkModuleUpdates()
             r.method == "POST" && seg == listOf("modules", "update-all") -> updateAllModules(r)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "export" -> exportApp(seg[1], r, peer)
+            r.method == "GET" && seg == listOf("backup") -> backup()
+            r.method == "POST" && seg == listOf("backup", "restore") -> restore(r)
             r.method == "POST" && seg.size == 3 && seg[0] in setOf("modules", "deploys") && seg[2] == "move" -> startMove(seg[0], seg[1], r)
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "deploys" && seg[2] == "config" -> {
@@ -544,6 +546,25 @@ class Dashboard(private val ctx: Context) {
             return Response.error(409, "Turn ${app.name} off on ${cluster.name} first")
         }
         return Response(200, ByteArray(0), "application/octet-stream", stream = { AppArchive.write(roots, it) })
+    }
+
+    /** Streams one archive: every installed app's data, the Tailscale state and the app prefs. */
+    private fun backup(): Response {
+        val roots = Backup.roots(apps, cfg, alpine, paths)
+        return Response(200, ByteArray(0), "application/octet-stream", stream = { AppArchive.write(roots, it) })
+    }
+
+    /** Restores an archive from [backup] (or the phone's own export). Overwrites module data. */
+    private fun restore(r: Request): Response {
+        val roots = Backup.roots(apps, cfg, alpine, paths)
+        val tmp = java.io.File.createTempFile("restore", ".bin", ctx.cacheDir)
+        val written = try {
+            tmp.outputStream().use { r.bodyTo(it) }
+            AppArchive.read(roots, tmp.inputStream())
+        } finally {
+            tmp.delete()
+        }
+        return Response.json(JSONObject().put("ok", true).put("bytes", written))
     }
 
     /** Takes over app or deployment [id] from another phone; runs as a job on this phone. */
