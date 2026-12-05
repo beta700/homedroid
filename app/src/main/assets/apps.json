@@ -545,5 +545,32 @@
     "data": ["/var/lib/homedroid-gitea"],
     "run": ["/usr/bin/gitea", "web", "--work-path", "/var/lib/homedroid-gitea", "--config", "/var/lib/homedroid-gitea/conf/app.ini"],
     "update": { "kind": "apk", "packages": ["gitea"] }
+  },
+  {
+    "id": "navidrome",
+    "name": "Navidrome",
+    "description": "Stream your music from the phone's media library to any device.",
+    "port": 4533,
+    "size": "~60 MB",
+    "openable": true,
+    "install": "apk add --no-cache navidrome\numask 077\ndata=/var/lib/homedroid-navidrome\nmkdir -p \"$data\"\nif [ ! -s \"$data/navidrome.toml\" ]; then\n  cat > \"$data/navidrome.toml.tmp\" <<'CONF'\nDataFolder = \"/var/lib/homedroid-navidrome/data\"\nMusicFolder = \"/media/Music\"\nAddress = \"0.0.0.0\"\nPort = 4533\nScanSchedule = \"@every 1h\"\nCONF\n  mv -f \"$data/navidrome.toml.tmp\" \"$data/navidrome.toml\"\nfi",
+    "uninstall": "apk del navidrome",
+    "data": ["/var/lib/homedroid-navidrome"],
+    "run": ["/usr/bin/navidrome", "--configfile", "/var/lib/homedroid-navidrome/navidrome.toml"],
+    "update": { "kind": "apk", "packages": ["navidrome"] }
+  },
+  {
+    "id": "minio",
+    "name": "MinIO",
+    "description": "S3-compatible object storage for backups, photos and app data.",
+    "port": 9001,
+    "size": "~110 MB",
+    "openable": true,
+    "connection": { "username": "homedroid", "passwordFile": "/var/lib/homedroid-minio/password" },
+    "install": "apk add --no-cache minio\numask 077\ndata=/var/lib/homedroid-minio\nmkdir -p \"$data/data\"\nif [ ! -s \"$data/password\" ]; then\n  password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')\n  printf '%s\\n' \"$password\" > \"$data/password.tmp\"\n  mv -f \"$data/password.tmp\" \"$data/password\"\nfi",
+    "uninstall": "apk del minio",
+    "data": ["/var/lib/homedroid-minio"],
+    "run": ["/bin/sh", "-lc", "MINIO_ROOT_USER=homedroid MINIO_ROOT_PASSWORD=$(cat /var/lib/homedroid-minio/password) exec /usr/bin/minio server /var/lib/homedroid-minio/data --address :9000 --console-address :9001"],
+    "update": { "kind": "apk", "packages": ["minio"] }
   }
 ]
