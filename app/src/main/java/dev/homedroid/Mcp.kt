@@ -213,6 +213,7 @@ class Mcp(
         "read_text_file" -> readText(a.getString("root"), a.getString("path"), a.optInt("maxBytes", 65536))
         "wake_on_lan" -> wake(a.getString("device"))
         "network_info" -> networkInfo().toString()
+        "get_diagnostics" -> diagnostics()
         "list_updates" -> {
             val app = JSONObject(call("GET", "/api/update", mapOf("refresh" to "1")))
             val mods = JSONObject(call("GET", "/api/modules"))
@@ -240,6 +241,26 @@ class Mcp(
             "$action requested for $id; jobs run one at a time, watch list_modules for the result"
         }
         else -> throw McpCore.ToolError("Unknown tool ${tool.name}")
+    }
+
+    /** The native binaries and the exact tailscaled command/env, for debugging a regression. */
+    private fun diagnostics(): String {
+        val paths = Paths(ctx)
+        val lib = java.io.File(paths.libDir, "libtailscaled.so")
+        val marker = try {
+            val bytes = lib.inputStream().use { it.readBytes() }
+            val needle = "TS_LOCAL_PORT_MAP".toByteArray()
+            if (bytes.size < needle.size) false
+            else (0..(bytes.size - needle.size)).any { i -> needle.indices.all { bytes[i + it] == needle[it] } }
+        } catch (_: Exception) { false }
+        val spec = ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == "tailscaled" }?.spec
+        return JSONObject()
+            .put("version", runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "")
+            .put("lib", lib.path).put("libBytes", lib.length()).put("patched", marker)
+            .put("dnsPort", Tailscale.DNS_PORT)
+            .put("command", JSONArray(spec?.command ?: emptyList<String>()))
+            .put("env", JSONObject(spec?.env ?: emptyMap<String, String>()))
+            .toString()
     }
 
     /** A request to the dashboard's API, as the logged-in user would make it. */
