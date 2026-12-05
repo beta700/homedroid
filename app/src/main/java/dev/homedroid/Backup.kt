@@ -16,7 +16,13 @@ object Backup {
     /** The roots to archive, in a stable order so a restore reads them back into the same spots. */
     fun roots(apps: Apps, cfg: Config, alpine: Alpine, paths: Paths): List<AppArchive.Root> {
         val out = ArrayList<AppArchive.Root>()
-        for (app in apps.installed()) out += apps.archiveRoots(app, cfg, alpine, library = false)
+        // Every catalog app, not just the installed ones: a backup taken before a reinstall must
+        // find its roots again after it. Names are unique per app, or two apps' "data0" collide.
+        for (app in apps.catalog) {
+            for (r in apps.archiveRoots(app, cfg, alpine, library = false)) {
+                out += AppArchive.Root("${app.id}~${r.name}", r.dir, r.skip)
+            }
+        }
         // The Tailscale node key: restoring it keeps the same node identity and login.
         out += AppArchive.Root("tailscale", File(paths.root, "tailscale"))
         // App preferences live beside filesDir, in shared_prefs.
