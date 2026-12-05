@@ -462,8 +462,13 @@ class MobileUi(val activity: Activity) {
         }
         if (icon != null) v.addView(iconBadge(icon, sizeDp = 32), lp(dp(32), dp(32), end = Space.MD))
         val words = column()
-        val t = text(title, TypeStyle.BodyLarge)
-        val s = text(supporting.orEmpty(), TypeStyle.BodyMedium, p.onSurfaceVariant).apply { visibility = if (supporting == null) View.GONE else View.VISIBLE }
+        val t = text(title, TypeStyle.BodyLarge).apply {
+            maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        val s = text(supporting.orEmpty(), TypeStyle.BodyMedium, p.onSurfaceVariant).apply {
+            visibility = if (supporting == null) View.GONE else View.VISIBLE
+            maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END
+        }
         words.addView(t); words.addView(s)
         v.addView(words, lp(0, -2, 1f))
         val end = row()
