@@ -213,6 +213,32 @@ class Mcp(
         "read_text_file" -> readText(a.getString("root"), a.getString("path"), a.optInt("maxBytes", 65536))
         "wake_on_lan" -> wake(a.getString("device"))
         "network_info" -> networkInfo().toString()
+        "list_updates" -> {
+            val app = JSONObject(call("GET", "/api/update", mapOf("refresh" to "1")))
+            val mods = JSONObject(call("GET", "/api/modules"))
+            val outdated = JSONArray()
+            mods.optJSONArray("apps")?.let { list ->
+                for (i in 0 until list.length()) {
+                    val m = list.getJSONObject(i)
+                    val u = m.optJSONObject("update") ?: continue
+                    if (u.optString("status") == "outdated") {
+                        outdated.put(JSONObject().put("id", m.optString("id")).put("name", m.optString("name"))
+                            .put("installed", u.optString("installedVersion")).put("available", u.optString("availableVersion")))
+                    }
+                }
+            }
+            JSONObject()
+                .put("app", JSONObject().put("installed", app.optString("version")).put("available", app.optBoolean("available"))
+                    .put("latest", app.optJSONObject("latest")?.optString("version") ?: JSONObject.NULL))
+                .put("modules", outdated)
+                .toString()
+        }
+        "module_action" -> {
+            val id = a.getString("id")
+            val action = a.getString("action")
+            call("POST", "/api/modules/$id/$action")
+            "$action requested for $id; jobs run one at a time, watch list_modules for the result"
+        }
         else -> throw McpCore.ToolError("Unknown tool ${tool.name}")
     }
 

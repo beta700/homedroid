@@ -77,6 +77,11 @@ object McpCore {
         Tool("wake_on_lan", "Wake on LAN", "Wakes a saved Wake on LAN device by its name or id.", schema(
             "device" to string("Device name or id, as saved in Wake on LAN", maxLength = 64), required = listOf("device")), write = true),
         Tool("network_info", "Network info", "The phone's network interfaces and addresses, and how the dashboard is reachable (Tailscale, Cloudflare Tunnel).", schema()),
+        Tool("list_updates", "List updates", "Whether a newer Homedroid build is available, and which installed modules have updates.", schema()),
+        Tool("module_action", "Module action", "Installs, updates or removes a catalog module. Installs and updates run as a job, one at a time.", schema(
+            "id" to string("Module id, from list_modules", "^[a-z0-9-]{1,64}$", 64),
+            "action" to string("install, update or remove", "^(install|update|remove)$", 16),
+            required = listOf("id", "action")), write = true),
     )
 
     /** Tools a client may see and call. */
