@@ -63,6 +63,9 @@ object Updater {
             .put("checkedAt", checkedAt / 1000)
             .put("state", state)
             .put("ready", state == "ready")
+            .put("downloaded", latest?.let { l ->
+                File(ctx.cacheDir, "update.apk").length() > 0 && downloadedVersion(ctx) == l.optString("version")
+            } ?: false)
             .put("error", error ?: JSONObject.NULL)
             .put("done", done)
             .put("total", total)
@@ -215,8 +218,20 @@ object Updater {
         }
         val url = pick.optString("apk").takeIf { it.startsWith("https://") }
             ?: return "No APK in release ${pick.optString("version")}"
+        val versionName = pick.optString("version")
+        // Already downloaded this exact release: install it again instead of spending data.
+        val cached = File(ctx.cacheDir, "update.apk")
+        if (cached.length() > 0 && downloadedVersion(ctx) == versionName) return applyDownloaded(ctx)
         savedApk = null
-        return startJob(ctx, installAfter = installAfter) { apk -> download(ctx, url, apk) }
+        return startJob(ctx, installAfter = installAfter, version = versionName) { apk -> download(ctx, url, apk) }
+    }
+
+    private fun downloadedVersion(ctx: Context): String? =
+        File(ctx.cacheDir, "update.version").takeIf { it.exists() }?.readText()?.trim()?.ifEmpty { null }
+
+    private fun markDownloaded(ctx: Context, version: String?) {
+        if (version.isNullOrBlank()) return
+        runCatching { File(ctx.cacheDir, "update.version").writeText(version) }
     }
 
     /** Installs the APK that was already downloaded by a "download only" run. */
@@ -271,7 +286,7 @@ object Updater {
         }
     }
 
-    private fun startJob(ctx: Context, async: Boolean = true, installAfter: Boolean = true, fetch: (File) -> Unit): String? {
+    private fun startJob(ctx: Context, async: Boolean = true, installAfter: Boolean = true, version: String? = null, fetch: (File) -> Unit): String? {
         synchronized(this) {
             if (busy) return "An update is already in progress"
             state = "downloading"; error = null; done = 0
@@ -279,7 +294,9 @@ object Updater {
         val work = {
             try {
                 val apk = File(ctx.cacheDir, "update.apk").also { it.delete() }
+                File(ctx.cacheDir, "update.version").delete()
                 fetch(apk)
+                markDownloaded(ctx, version)
                 if (installAfter) {
                     state = "installing"
                     install(ctx, apk)
@@ -338,7 +355,8 @@ object Updater {
             session.commit(done.intentSender)
         }
         UpdateNotifications.clearProgress(ctx)
-        apk.delete()
+        // Keep the downloaded APK: if Android refuses the install (different key, downgrade),
+        // "Install again" reuses this file instead of downloading it a second time.
     }
 
     private fun installed(ctx: Context): PackageInfo =

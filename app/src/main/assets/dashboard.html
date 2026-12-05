@@ -7653,7 +7653,7 @@ async function renderUpdate(refresh = false) {
       <div class="hint">Choosing an older version is a downgrade: Android may refuse it, and data written by the newer version can be unreadable. Export a backup first if you are unsure.</div></details>`);
   }
   lines.push(`<div class="row ipcam-actions">
-    ${u.ready ? `<button class="btn primary" data-act="updApply" ${busy ? 'disabled' : ''}>${icon('download')}Install the downloaded update</button>` : ''}
+    ${u.ready || u.downloaded ? `<button class="btn primary" data-act="updApply" ${busy ? 'disabled' : ''}>${icon('download')}Install the downloaded update</button>` : ''}
     ${u.available && l.apk ? `<button class="btn primary" data-act="updInstall" ${busy ? 'disabled' : ''}>${icon('download')}Download and install ${esc(l.version)}${l.size ? ` (${bytes(l.size)})` : ''}</button>` : ''}
     <button class="btn" data-act="updUpload" ${busy ? 'disabled' : ''}>${icon('upload')}Install an APK file…</button></div>`);
   if (prefs) {
