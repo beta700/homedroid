@@ -248,6 +248,7 @@ private val directShare = DirectShare(lanNetworks = ::shareNetworks)
             r.method == "POST" && seg == listOf("modules", "check-updates") -> checkModuleUpdates()
             r.method == "POST" && seg == listOf("modules", "update-all") -> updateAllModules(r)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "export" -> exportApp(seg[1], r, peer)
+            r.method == "POST" && seg.size == 3 && seg[0] == "modules" && seg[2] == "import" -> importApp(seg[1], r)
 r.method == "GET" && seg == listOf("backup") -> backup()
             r.method == "POST" && seg == listOf("backup", "restore") -> restore(r)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "connection" -> moduleConnection(seg[1])
@@ -598,6 +599,21 @@ r.method == "GET" && seg == listOf("backup") -> backup()
      * An app's data for the phone taking it over (see [ServerService.move]); ?size=1 only
      * measures it. The app must be off, so its database isn't copied mid-write.
      */
+    /** Restores one module's data from an archive uploaded from the dashboard. */
+    private fun importApp(id: String, r: Request): Response {
+        val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
+        if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed on this phone")
+        val roots = apps.archiveRoots(app, cfg, alpine, library = false)
+        val tmp = java.io.File.createTempFile("import", ".bin", ctx.cacheDir)
+        val written = try {
+            tmp.outputStream().use { if (!r.bodyTo(it)) throw java.io.IOException("upload interrupted") }
+            AppArchive.read(roots, tmp.inputStream())
+        } finally {
+            tmp.delete()
+        }
+        return Response.json(JSONObject().put("ok", true).put("bytes", written))
+    }
+
     private fun exportApp(id: String, r: Request, peer: Peer?): Response {
         if (peer == null) return Response.error(403, "Only other phones in the cluster can copy an app's data")
         val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")

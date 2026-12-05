@@ -1450,6 +1450,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
       <div class="card pad ipcam-stack" id="updateBox"><div class="skeleton" style="width:40%"></div></div>
       <input type="file" id="aiRuntimePick" accept=".gz,application/gzip" class="hidden">
       <input type="file" id="apkPick" accept=".apk,application/vnd.android.package-archive" class="hidden">
+<input type="file" id="modImportPick" accept=".tar,.bin,application/octet-stream" class="hidden">
       <h2>Connections</h2>
       <div class="card pad hint" id="settingsConnections"></div>
     </section>
@@ -2461,6 +2462,8 @@ function modCard(x) {
       ${videoGuideLink(x.id)}
       ${x.kind === 'app' && x.installed ? `
         ${modUpdateBtn(x, busy)}
+        <button class="btn ghost sm" data-act="modExport" data-id="${esc(x.id)}" title="Download this app's data">${icon('download')}Export data</button>
+        <button class="btn ghost sm" data-act="modImport" data-id="${esc(x.id)}" title="Restore this app's data from a file">${icon('upload')}Import data</button>
         <button class="btn ghost sm" style="margin-left:auto" data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
         <button class="btn ghost sm danger" data-act="removeMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('trash')}Remove</button>` : ''}
     </div></div>`;
@@ -4008,6 +4011,16 @@ const ACT = {
   },
   updUpload: () => $('#apkPick').click(),
   updApply: () => run(api('update/apply', {method: 'POST'}), 'Installing the downloaded update'),
+  async modExport(b) {
+    const id = b.dataset.id;
+    try {
+      const res = await fetch(apiBase() + `modules/${encodeURIComponent(id)}/export`, {headers: {'X-Homedroid-Request': '1'}});
+      if (!res.ok) throw new Error('Export failed');
+      const blob = await res.blob();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${id}-data.tar`; a.click(); URL.revokeObjectURL(a.href);
+    } catch (e) { toast(e.message, true); }
+  },
+  modImport: b => { modImportTarget = b.dataset.id; $('#modImportPick').click(); },
   tsSettings,
   tsLogin: () => run(api('tailscale/login', {method: 'POST'}), 'Asking Tailscale for a login link'),
   tsTestDoh: () => run(api('tailscale/doh-test', {method: 'POST'}), 'DNS over HTTPS works'),
@@ -7736,6 +7749,20 @@ async function waitForNewVersion() {
     } catch (e) { /* the server is restarting */ }
   }
 }
+let modImportTarget = null;
+$('#modImportPick').onchange = e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file || !modImportTarget) return;
+  const x = new XMLHttpRequest();
+  x.open('POST', apiBase() + `modules/${encodeURIComponent(modImportTarget)}/import`);
+  x.setRequestHeader('X-Homedroid-Request', '1');
+  x.onload = () => {
+    let err = null; try { err = JSON.parse(x.responseText).error; } catch (e) {}
+    if (x.status >= 400) toast(err || 'Import failed', true); else toast('Data imported');
+  };
+  x.onerror = () => toast('Import failed', true);
+  x.send(file);
+};
 $('#apkPick').onchange = e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;

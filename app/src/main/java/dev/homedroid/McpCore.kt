@@ -79,6 +79,10 @@ object McpCore {
         Tool("network_info", "Network info", "The phone's network interfaces and addresses, and how the dashboard is reachable (Tailscale, Cloudflare Tunnel).", schema()),
         Tool("list_updates", "List updates", "Whether a newer Homedroid build is available, and which installed modules have updates.", schema()),
         Tool("get_diagnostics", "Diagnostics", "Checks the installed native binaries (is tailscaled patched?) and the exact command/env the supervisor uses. For debugging.", schema()),
+        Tool("get_settings", "Settings", "The saved dashboard settings: ports, autostart, language and the update preferences.", schema()),
+        Tool("get_jobs", "Jobs", "The job running now (install, update, deploy): title, progress and recent lines.", schema()),
+        Tool("get_audit_log", "MCP audit log", "The last tools called through MCP and their outcome, for security review.", schema(
+            "limit" to integer("How many entries", 1, 1000, 50))),
         Tool("module_action", "Module action", "Installs, updates or removes a catalog module. Installs and updates run as a job, one at a time.", schema(
             "id" to string("Module id, from list_modules", "^[a-z0-9-]{1,64}$", 64),
             "action" to string("install, update or remove", "^(install|update|remove)$", 16),
