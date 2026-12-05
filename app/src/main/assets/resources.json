@@ -24,5 +24,7 @@
   "stalwart": {"ram": "80–200 MB", "cpu": "low", "note": "Spam checks add a little for each message."},
   "syncthing": {"ram": "40–150 MB", "cpu": "medium", "note": "Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while."},
   "vaultwarden": {"ram": "30–90 MB", "cpu": "low", "note": "About 32 MB idle; rises briefly during Argon2 logins or vault sync."},
-  "gitea": {"ram": "60-150 MB", "cpu": "low", "note": "Grows with repositories, issues and web traffic; indexing a large repository is briefly busier."}
+  "gitea": {"ram": "60-150 MB", "cpu": "low", "note": "Grows with repositories, issues and web traffic; indexing a large repository is briefly busier."},
+  "navidrome": {"ram": "40-120 MB", "cpu": "medium", "note": "Grows with the library size; scanning tags and transcoding keep a core busy for a while."},
+  "minio": {"ram": "100-300 MB", "cpu": "low", "note": "Keeps object metadata in memory; uploading large backups or photos uses more."}
 }
