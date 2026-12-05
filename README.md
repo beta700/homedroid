@@ -7,8 +7,12 @@
 
 # Homedroid: turn an old Android phone into a home server
 
-[![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
+> **Maintained fork by [Mecheri Abdellatif](https://github.com/beta700).** Signed releases are
+> published here; the Android app adds per-device DNS client IPs over Tailscale, DNS-over-HTTPS,
+> a full update center and Arabic support. Upstream: [sudiptacmd/homedroid](https://github.com/sudiptacmd/homedroid).
+
+[![Release](https://img.shields.io/github/v/release/beta700/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/beta700/homedroid/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/beta700/homedroid/build.yml?branch=main)](https://github.com/beta700/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
