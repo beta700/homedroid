@@ -16,7 +16,7 @@ Requires Android 10+. 64-bit recommended; Immich and local llama.cpp need 64-bit
 
 ## Authoritative project sources
 - [Source and README](https://github.com/sudiptacmd/homedroid): code and build instructions.
-- [0.9.8 beta release](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8.1-beta): APKs and Desktop downloads.
+- [0.9.8.1 beta release](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8.1-beta): APKs and Desktop downloads.
 - [Release notes](https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v0.9.8.1-beta.md): changes and verification limits.
 - [MacroPads guide](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/macropads.md): actions and permissions.
 - [Deploy hooks](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/deploy-hooks.md): CI and pipelines.
