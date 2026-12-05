@@ -69,6 +69,9 @@ object AppLocale {
     fun wrap(base: Context, pref: String): Context {
         val tag = LocaleCore.tag(pref) ?: return base
         val locale = Locale.forLanguageTag(tag)
+        // Keep Locale.getDefault() in step: plain String.format calls follow it, and without this
+        // Arabic would still print ١٢٣ there even though resources use Latin digits.
+        Locale.setDefault(locale)
         val config = Configuration()
         config.setLocale(locale)
         config.setLayoutDirection(locale)

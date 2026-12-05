@@ -37,7 +37,9 @@ object LocaleCore {
     fun tag(pref: String?): String? = when (normalize(pref)) {
         ENGLISH -> "en"
         PORTUGUESE_BRAZIL -> "pt-BR"
-        ARABIC -> "ar"
+        // Arabic keeps Latin digits: "ar" alone renders ١٢٣, which is hard to read next to the
+        // IP addresses, ports and versions the app is full of. The `nu-latn` extension pins 123.
+        ARABIC -> "ar-u-nu-latn"
         else -> null
     }
 

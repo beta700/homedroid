@@ -32,7 +32,10 @@ class LocaleCoreTest {
     @Test fun pinnedLanguagesWin() {
         assertEquals("en", LocaleCore.tag(LocaleCore.ENGLISH))
         assertEquals("pt-BR", LocaleCore.tag(LocaleCore.PORTUGUESE_BRAZIL))
-        assertEquals("ar", LocaleCore.tag(LocaleCore.ARABIC))
+        assertEquals("ar", LocaleCore.tag(LocaleCore.ARABIC)!!.substringBefore("-u-"))
+        val ar = java.util.Locale.forLanguageTag(LocaleCore.tag(LocaleCore.ARABIC)!!)
+        assertEquals("ar", ar.language)
+        assertEquals("latn", ar.getUnicodeLocaleType("nu"))
         assertTrue(LocaleCore.pinned(LocaleCore.PORTUGUESE_BRAZIL))
         assertEquals(LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.effective(LocaleCore.PORTUGUESE_BRAZIL, Locale.ENGLISH))
         val pt = LocaleCore.locale(LocaleCore.tag(LocaleCore.PORTUGUESE_BRAZIL))!!
