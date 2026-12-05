@@ -214,6 +214,9 @@ class Mcp(
         "wake_on_lan" -> wake(a.getString("device"))
         "network_info" -> networkInfo().toString()
         "get_diagnostics" -> diagnostics()
+        "get_settings" -> call("GET", "/api/settings")
+        "get_jobs" -> call("GET", "/api/job")
+        "get_audit_log" -> call("GET", "/api/mcp/audit", mapOf("limit" to a.optInt("limit", 50).toString()))
         "list_updates" -> {
             val app = JSONObject(call("GET", "/api/update", mapOf("refresh" to "1")))
             val mods = JSONObject(call("GET", "/api/modules"))
