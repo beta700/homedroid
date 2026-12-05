@@ -2704,6 +2704,13 @@ const GUIDES = {
       <li><b>Exit node</b> and <b>subnet routes</b> need approving under the phone's <b>Edit route settings</b> in Machines.</li>
       <li><b>Local proxy</b> lets programs on the phone (in Alpine, for example) reach your other devices through <span class="mono">127.0.0.1:1055</span>.</li></ul>`},
   ]},
+  gitea: {title: 'Host your own Git with Gitea', steps: [
+    {title: 'What it is', html: () => `<p>Gitea is a lightweight self-hosted Git service: repositories, issues and pull requests, served from this phone on port <span class="mono">13000</span>.</p>`},
+    {title: 'Create the admin account', html: () => `<p>Click <b>Open</b> on the Gitea card. The first account you register becomes the administrator, so pick a strong password.</p>`},
+    {title: 'Push your first repository', html: () => `<p>Create a repository in the web page, then from a computer on the same network:</p><pre class="mono">git remote add origin http://${esc(lanIp())}:13000/homedroid/REPO.git
+git push -u origin main</pre>`},
+    {title: 'Keep it updated', html: () => `<p>Gitea comes from Alpine, so it updates with Homedroid and from <b>Modules</b> like every other app. Its data stays in <span class="mono">/var/lib/homedroid-gitea</span>.</p>`}
+  ]},
   adguard: {title: 'Block ads with AdGuard Home', steps: [
     {title: 'How it works', html: () => `
       <p>AdGuard Home answers your devices' DNS lookups and refuses the ones for ad and tracker servers, so ads disappear from every app and browser that uses it.</p>
